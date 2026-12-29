@@ -69,13 +69,18 @@ def download():
     def window_for(name):
         item = json.loads(fetch(NAIP + name))
         scale = item["properties"]["gsd"]
-        with rasterio.open(item["assets"]["image"]["href"] + "?" + token) as ds:
+        # Bound individual HTTP range requests, not the entire scene download.
+        config = dict(GDAL_HTTP_TIMEOUT="60", GDAL_HTTP_MAX_RETRY="2",
+                      GDAL_HTTP_RETRY_DELAY="3", GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR")
+        with rasterio.Env(**config), rasterio.open(item["assets"]["image"]["href"] + "?" + token) as ds:
             r, c = ds.index(702980, 3980800)
             if ds.res != (scale, scale) or not np.allclose(
                     ds.xy(r, c, offset="ul"), [702979.8, 3980800.2], rtol=0, atol=.001):
                 raise ValueError("Unexpected source grid")
             window = Window(c, r, round(1980 / scale), round(1320 / scale))
-            return item, ds.read((1, 2, 3), window=window).transpose(1, 2, 0)
+            rgb = ds.read((1, 2, 3), window=window).transpose(1, 2, 0)
+            print("Read", name, flush=True)
+            return item, rgb
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         yield from pool.map(window_for, ITEMS)
