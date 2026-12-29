@@ -10,7 +10,9 @@ A shadow on a floating roof can reveal how far the roof sits below the rim. The 
 
 **Field result.** On 27 new dark views with visually readable edges, the adaptive method came within 10 pixels of the visual reading **20 times**, up from **4** for the original method. These are comparisons with approximate image annotations. We lack the gauge readings needed to validate oil volumes.
 
-**Combined forecast.** Radar and optical signals together reduced next-week inventory error by about 22,000 barrels against a control trained on the same dates. The uncertainty intervals include zero. WTI error barely changed in 2022–24 and rose in the 2025 check. [See the paired comparison](#8-combining-radar-and-optical-observations).
+**XGBoost follow-up.** On the ten 2026 Fridays with both satellite signals, XGBoost lowered WTI error from \$6.26 to \$5.88 per barrel versus the joint regression. Inventory-only XGBoost did better at \$5.36. The combined trees also raised both inventory errors versus the regression. [Compare the models on shared dates and all eligible weeks](#9-xgboost-at-cushing).
+
+**Linear combined forecast.** Radar and optical signals together reduced next-week inventory error by about 22,000 barrels against a control trained on the same dates. The uncertainty intervals include zero. WTI error barely changed in 2022–24 and rose in the 2025 check. [See the paired comparison](#8-combining-radar-and-optical-observations).
 
 **Cushing radar result.** Across 251 historical Sentinel-1 images we measured changes in radar returns around the original 53 tanks. The radar signal tracked some inventory movements between passes ($r=+0.401$ in 2022–24). On 81 forecast Fridays, adding radar raised average WTI error from \$3.502 to \$3.522 per barrel. [See the radar study and timing correction](#7-sentinel-1-radar-over-cushing).
 
@@ -18,7 +20,7 @@ A shadow on a floating roof can reveal how far the roof sits below the rim. The 
 
 **Higher-resolution follow-up.** One public SpaceEye-T date and four aerial surveys allowed a limited check against actual Cushing stocks. The adjusted index missed both inventory draws. [See the comparison](#6-higher-resolution-and-actual-cushing-stocks).
 
-[Model comparison](#3-dark-roofs-and-local-contrast) · [Price benchmark](#4-does-inventory-help-forecast-wti) · [WTI backtest](#5-cushing-satellite-backtest) · [Radar](#7-sentinel-1-radar-over-cushing) · [Combined study](#8-combining-radar-and-optical-observations) · [Reproduce](#9-reproduce-the-work) · [MIT license](LICENSE)
+[Model comparison](#3-dark-roofs-and-local-contrast) · [Price benchmark](#4-does-inventory-help-forecast-wti) · [WTI backtest](#5-cushing-satellite-backtest) · [Radar](#7-sentinel-1-radar-over-cushing) · [Combined study](#8-combining-radar-and-optical-observations) · [XGBoost](#9-xgboost-at-cushing) · [Reproduce](#10-reproduce-the-work) · [MIT license](LICENSE)
 
 ## 1. From sunlight to barrels
 
@@ -394,7 +396,63 @@ The all-week rule reduced both inventory errors in 2025 after increasing them in
 
 [Sources and methods](fusion/README.md) · [Observation calendar](fusion/calendar.csv) · [Individual forecasts](fusion/forecasts.csv) · [All comparisons and intervals](fusion/scores.csv)
 
-## 9. Reproduce the work
+## 9. XGBoost at Cushing
+
+**Could the radar signal be useful only under certain optical conditions?** The joint regression in section 8 assigns each instrument a constant slope. A shallow tree can first split on the optical reading and then use different rules for radar on either side. That flexibility costs data. The first joint forecast in 2022 had only 20 mature training weeks for three predictors.
+
+We [fixed the design before scoring the trees](boosting/protocol.md). We knew the earlier results through 2025, so we added a separate 2026 check using **29 radar and 44 usable optical scenes** over the same 53 candidates. The radar series switches from Sentinel-1A to Sentinel-1D in June. We only difference observations from the same spacecraft. The 2026 extension is retrospective. Earlier outcomes in the year enter subsequent fits once enough time has elapsed for publication.
+
+We kept the previous Friday cutoffs, seven-day signal lifetime and corrected national price forecast. Each Friday we trained 40 shallow trees per model and outcome, with no tuning on any test period. The inventory models estimate this week's as-yet-unpublished change and next week's change in [EIA Cushing stocks](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?f=W&n=PET&s=W_EPC0_SAX_YCUOK_MBBL). For [WTI](https://fred.stlouisfed.org/series/DCOILWTICO), the trees learn to correct the national forecast of the next Friday-to-Friday price change.
+
+### What changed when both satellites reported?
+
+Compare the first two rows of each period to see what replacing the linear regression with XGBoost did. Compare the two XGBoost rows to see what the images contributed. All three models train and score on the same shared weeks. Each cell is mean absolute error (MAE), so **lower is better**. Inventory errors are in thousands of barrels and WTI errors in USD per barrel.
+
+| Period | Model | Current inventory | Next inventory | Next WTI |
+|---|---|---:|---:|---:|
+| 2022–24 · 36 Fridays | Previous joint regression | 1,037.4 | 1,144.3 | 3.898 |
+| | **XGBoost with radar and optical** | **1,082.1** | **1,141.1** | **4.111** |
+| | XGBoost with inventory alone | 1,004.5 | 1,285.5 | 3.936 |
+| 2025 · 9 Fridays | Previous joint regression | 516.5 | 601.9 | 2.276 |
+| | **XGBoost with radar and optical** | **664.8** | **781.0** | **1.766** |
+| | XGBoost with inventory alone | 689.4 | 625.1 | 1.810 |
+| 2026 · 10 Fridays | Previous joint regression | 1,000.5 | 955.4 | 6.260 |
+| | **XGBoost with radar and optical** | **1,104.0** | **1,089.0** | **5.882** |
+| | XGBoost with inventory alone | 1,038.9 | 1,140.8 | 5.358 |
+
+**Inventory.** In 2022–24 the tree reduced next-week MAE by just 3,200 barrels versus the joint regression. It raised that error by 179,100 barrels in 2025 and 133,700 in 2026. For the current week the regression won in all three periods. On the ten shared Fridays in 2026 the earlier radar-only and optical-only regressions, each with the inventory control and its own training history, also beat the combined trees on next-week inventory (930.9 and 931.1 thousand barrels respectively).
+
+**Prices.** XGBoost beat the joint regression on seven of ten shared Fridays in 2026. The mean improvement was 0.378 USD/bbl, with a paired 95% interval for the error difference of −1.364 to +0.647. Removing both image inputs from XGBoost lowered error further, to 5.358 USD/bbl. The combined tree beat that simpler tree only twice. In 2025 the combined tree also beat the regression, but an optical-only tree with the same inventory control did better still (1.571 USD/bbl). The price results give little reason to credit the combination of sensors.
+
+![Changes in 2026 forecast error against the earlier regression and against XGBoost without imagery on ten shared and 44 eligible Fridays](boosting/comparison.png)
+
+*The left column asks whether the new model beat the previous system. The right asks whether the measurements improved XGBoost itself. Negative differences favour XGBoost with satellite data. Intervals use a paired block bootstrap and are descriptive, particularly with ten observations.*
+
+### Can it forecast every eligible week?
+
+In 2026, only ten of 44 eligible Fridays had both signals. Thirteen had radar alone, eleven had optical alone and ten had neither. We therefore trained a separate XGBoost model on **all eligible weeks**, letting the trees learn how to handle missing readings. The earlier rule falls back from joint regression to the available single-sensor forecasts or inventory alone. These results use a different training sample from the table above.
+
+| Period | Model | Current inventory | Next inventory | Next WTI |
+|---|---|---:|---:|---:|
+| 2022–24 · 147 Fridays | Previous linear rule | 968.1 | 1,058.3 | 3.300 |
+| | XGBoost, available sensors | 1,005.8 | 1,032.4 | 3.390 |
+| | XGBoost, inventory alone | 1,002.0 | 1,046.3 | 3.344 |
+| 2025 · 47 Fridays | Previous linear rule | 731.9 | 704.5 | 2.204 |
+| | XGBoost, available sensors | 730.7 | 771.0 | 2.148 |
+| | XGBoost, inventory alone | 746.7 | 743.2 | 2.081 |
+| 2026 · 44 Fridays | Previous linear rule | 975.6 | 946.6 | 5.945 |
+| | XGBoost, available sensors | 973.7 | 972.7 | 5.972 |
+| | XGBoost, inventory alone | 955.9 | 957.9 | 5.874 |
+| | XGBoost, inventory and availability flags | 958.9 | 955.3 | 5.877 |
+| | Linear regression, inventory alone | 968.9 | 939.0 | 5.909 |
+
+**The broader test weakens the case for adding both sensors.** The image model had higher WTI error than inventory-only XGBoost in every period. In 2026, even replacing the readings with two yes/no availability flags gave lower errors on all three outcomes. All three 2026 intervals against the earlier linear rule include zero. The small drop in current-week error is too uncertain to justify replacing that rule.
+
+**Timing matters.** Requiring the recorded archive timestamps to precede each forecast kept the same ten shared 2026 test dates but cut the starting joint training history from 65 weeks to 20. Under that rule, WTI error rose from 5.811 for the regression to 6.565 for XGBoost. Neither assumed processing delays nor archive timestamps establish actual historical delivery times. The next useful test would record those times prospectively and compare against inventory-only forecasts on a fresh period.
+
+[Data, model and reproduction](boosting/README.md) · [Coverage](boosting/coverage.csv) · [Observation calendar](boosting/calendar.csv) · [Forecasts](boosting/forecasts.csv) · [MAE, RMSE, wins and intervals for every comparison](boosting/scores.csv)
+
+## 10. Reproduce the work
 
 Tested with Python 3.14. From the repository root on macOS or Linux, run
 
@@ -424,9 +482,12 @@ python radar_figure.py
 python fusion_images.py
 python fusion_backtest.py
 python fusion_figure.py
+python boosting_images.py
+python boosting_backtest.py
+python boosting_figure.py
 ```
 
-The committed data support offline analysis after installation. The three `cushing_` scripts reproduce section 5, including both timing scenarios. The three `submetre_` scripts above reproduce section 6 using the archived data. The three `radar_` scripts above check the Sentinel-1 windows, rebuild section 7 and regenerate the figure. The final three scripts extend the image pairs through 2025 and reproduce the joint forecasts and coverage chart. [Combined study rebuild](fusion/README.md#reproduction) · [Radar rebuild](radar/README.md#reproduction) · [Sentinel-2 rebuild](cushing/README.md#reproduction) · [NAIP and EIA rebuild](submetre/README.md#reproduction).
+The committed data support offline analysis after installation. The three `cushing_` scripts reproduce section 5, including both timing scenarios. The three `submetre_` scripts above reproduce section 6 using the archived data. The three `radar_` scripts above check the Sentinel-1 windows, rebuild section 7 and regenerate the figure. The `fusion_` scripts extend the image pairs through 2025 and reproduce the joint forecasts and coverage chart. The `boosting_` scripts extend the pairs through 2026, fit the trees and regenerate the error comparisons. [XGBoost rebuild](boosting/README.md#reproduction) · [Combined study rebuild](fusion/README.md#reproduction) · [Radar rebuild](radar/README.md#reproduction) · [Sentinel-2 rebuild](cushing/README.md#reproduction) · [NAIP and EIA rebuild](submetre/README.md#reproduction).
 
 For the Durban comparison alone run `python compare.py` followed by `python plot_edges.py`. The first script verifies the new RGB samples and regenerates the per-crop, summary and synthetic tables. The second redraws the three examples above. The older `field.py`, `check_shadows.py` and `figure.py` reproduce the fixed-threshold study in section 2. Original GeoTIFF extraction is optional for both [development](durban/README.md#rebuild-crops-optional) and [additional data](validation/README.md#rebuild-from-source-tiles).
 
@@ -436,7 +497,7 @@ Running `python benchmark.py --refresh` downloads both source series and overwri
 
 To analyse a new scene, supply a north-up, near-nadir optical crop with square ground pixels and a copy of [crop.json](crop.json). Set `x,y` to the inner rim centre in pixels from the upper left, `radius` in pixels, `scale` in metres per pixel and `height` in metres. Use acquisition-time sun `azimuth` clockwise from north and `elevation` above the horizon, both in degrees. Only the fixed method uses a grayscale `threshold` between shaded and illuminated roof brightness on the 0–255 scale. Inspect the boundary manually. The program requires a known tank and does not locate tanks automatically.
 
-## 10. The next empirical test
+## 11. The next empirical test
 
 For radar, test whether a shorter repeat interval captures information before the next EIA release. Record actual feed delivery times and hold out a new period. For optical imagery, obtain repeated sub-metre observations within 30 days of one another, acquisition and delivery logs, and a fixed panel of confirmed floating-roof crude tanks. Compare roof estimates against independent gauge readings on held-out dates. Report both error and rejection rates by solar angle. For changes, compare the same tanks on consecutive dates so a cloud over one large tank cannot masquerade as a decline.
 
@@ -444,4 +505,4 @@ Then timestamp when each image actually became available. First test whether the
 
 ## License
 
-The original software and accompanying documentation are available under the [MIT License](LICENSE). Third-party data retain their own terms. The Maxar satellite imagery and figures containing it are shared under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). See credits for the [original images](durban/README.md) and [additional images](validation/README.md). The Cushing study contains modified Copernicus Sentinel data (2019–2024). See [Cushing source terms and credits](cushing/README.md#data-lineage). The SpaceEye-T previews and derived comparison are credited under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [higher-resolution imagery credits](submetre/README.md#sources-and-rights). The radar study contains modified Copernicus Sentinel data (2019–2024). See [radar credits and licence](radar/README.md#sources-and-geometry). The combined study also contains modified Copernicus Sentinel data (2025). [Extension data and credits](fusion/README.md#data-and-rights).
+The original software and accompanying documentation are available under the [MIT License](LICENSE). Third-party data retain their own terms. The Maxar satellite imagery and figures containing it are shared under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). See credits for the [original images](durban/README.md) and [additional images](validation/README.md). The Cushing study contains modified Copernicus Sentinel data (2019–2024). See [Cushing source terms and credits](cushing/README.md#data-lineage). The SpaceEye-T previews and derived comparison are credited under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [higher-resolution imagery credits](submetre/README.md#sources-and-rights). The radar study contains modified Copernicus Sentinel data (2019–2024). See [radar credits and licence](radar/README.md#sources-and-geometry). The combined study also contains modified Copernicus Sentinel data (2025). [Extension data and credits](fusion/README.md#data-and-rights). The XGBoost study adds modified Copernicus Sentinel data (2026). [2026 data and credits](boosting/README.md#data-and-rights).
