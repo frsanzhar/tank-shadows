@@ -1,4 +1,4 @@
-"""Optional public-source rebuild of the 2025 extension, independent of the earlier caches."""
+"""Optional public-source rebuild of one extension year per cache. Defaults to 2025."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import csv
@@ -18,12 +18,15 @@ from radar_source import ACCESS, SEARCH as RADAR_SEARCH, assemble, download, fet
 YEAR = 2025
 
 
-def catalogue(collection, url, cache):
+def catalogue(collection, url, cache, year=YEAR):
     path = cache / (collection + ".json")
     if not path.exists():
         path.write_bytes(fetch(f"{url}?collections={collection}&bbox=-96.793,35.95,-96.792,35.951"
-                               f"&datetime={YEAR}-01-01T00:00:00Z/{YEAR}-12-31T23:59:59Z&limit=300"))
+                               f"&datetime={year}-01-01T00:00:00Z/{year}-12-31T23:59:59Z&limit=300"))
     page = json.loads(path.read_bytes())
+    if any(datetime.fromisoformat(item["properties"]["datetime"]).year != year
+           for item in page["features"]):
+        raise ValueError("Use a separate cache for each extension year")
     # Earth Search may supply a next link even when every match was returned.
     matched = page.get("numberMatched")
     more = any(link["rel"] == "next" for link in page["links"])
@@ -33,19 +36,19 @@ def catalogue(collection, url, cache):
     return sorted(page["features"], key=lambda f: f["properties"]["datetime"])
 
 
-def radar_items(cache):
-    for item in catalogue("sentinel-1-rtc", RADAR_SEARCH, cache):
+def radar_items(cache, year=YEAR, platforms=("SENTINEL-1A",)):
+    for item in catalogue("sentinel-1-rtc", RADAR_SEARCH, cache, year):
         p = item["properties"]
         p["platform"] = p["platform"].upper()
-        if (p["platform"] == "SENTINEL-1A" and p["sat:relative_orbit"] == 34
+        if (p["platform"] in platforms and p["sat:relative_orbit"] == 34
                 and p["sat:orbit_state"] == "ascending" and p["sar:instrument_mode"] == "IW"
                 and "vv" in item["assets"]):
             yield item
 
 
-def optical_items(cache):
+def optical_items(cache, year=YEAR):
     days = {}
-    for item in catalogue("sentinel-2-l2a", SEARCH, cache):
+    for item in catalogue("sentinel-2-l2a", SEARCH, cache, year):
         p = item["properties"]
         acquired = datetime.fromisoformat(p["datetime"])
         gen = datetime.fromisoformat(p["s2:generation_time"])
@@ -91,10 +94,10 @@ def optical(item, cache):
     return row, arrays
 
 
-def images(cache, out, workers):
+def images(cache, out, workers, year=YEAR, platforms=("SENTINEL-1A",)):
     (cache / "vv").mkdir(parents=True, exist_ok=True)
     out.mkdir(parents=True, exist_ok=True)
-    radar, visible = list(radar_items(cache)), optical_items(cache)
+    radar, visible = list(radar_items(cache, year, platforms)), optical_items(cache, year)
     print("Selected", len(radar), "radar and", len(visible), "optical products", flush=True)
     token = json.loads(fetch(ACCESS))["token"] if any(
         not (cache / "vv" / (f["id"]+".npz")).exists() for f in radar) else None
@@ -123,8 +126,8 @@ def images(cache, out, workers):
     np.savez_compressed(out / "s2/windows.npz", **arrays)
 
 
-def markets(cache, out):
-    """Reproduce the exact-Friday filters. Preserve the 2000–24 vintage."""
+def markets(cache, out, year=YEAR):
+    """Reproduce the exact-Friday filters. Preserve earlier vintages."""
     def raw(name, url):
         path = cache / name
         if not path.exists():
@@ -143,7 +146,7 @@ def markets(cache, out):
     week = timedelta(days=7)
     rows = []
     for t in sorted(wti):
-        if t.year != YEAR or t.weekday() != 4 or (t+week).year != YEAR:
+        if t.year != year or t.weekday() != 4 or (t+week).year != year:
             continue
         if t+week in wti and t-2*week in levels and t-3*week in levels:
             change = (levels[t-2*week]-levels[t-3*week])/1000

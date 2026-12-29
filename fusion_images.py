@@ -12,12 +12,12 @@ from radar_source import RADAR
 OUT = ROOT.parent / "fusion"
 
 
-def extend_radar(tanks):
-    dest = OUT / "s1"
-    prior = [s for s in records(RADAR / "scenes.csv")
+def extend_radar(tanks, out=OUT, previous=RADAR):
+    dest = out / "s1"
+    prior = [s for s in records(previous / "scenes.csv")
              if s["platform"] == "SENTINEL-1A" and s["valid"] == "True"]
     scenes = prior[-1:] + records(dest / "scenes.csv")
-    with np.load(RADAR / "windows.npz") as old, np.load(dest / "windows.npz") as new:
+    with np.load(previous / "windows.npz") as old, np.load(dest / "windows.npz") as new:
         obs, levels = radar.extract(scenes, ChainMap(new, old), tanks)
     pairs = radar.pairs(scenes, levels)
     write_csv(dest / "observations.csv", [r for r in obs if r["id"] != prior[-1]["id"]])
@@ -25,11 +25,11 @@ def extend_radar(tanks):
     print("Radar:", len(levels)-1, "new valid scenes,", len(pairs), "pairs")
 
 
-def extend_optical(tanks):
-    dest = OUT / "s2"
-    prior = [s for s in records(ROOT / "scenes.csv") if s["status"] == "use"]
+def extend_optical(tanks, out=OUT, previous=ROOT):
+    dest = out / "s2"
+    prior = [s for s in records(previous / "scenes.csv") if s["status"] == "use"]
     used, obs = [], {}
-    with np.load(ROOT / "windows.npz") as old, np.load(dest / "windows.npz") as new:
+    with np.load(previous / "windows.npz") as old, np.load(dest / "windows.npz") as new:
         archive = ChainMap(new, old)
         for s in prior[-1:] + records(dest / "scenes.csv"):
             if s["status"] == "no_cog":
