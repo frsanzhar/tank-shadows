@@ -1,0 +1,10 @@
+target,weeks,model,reference,mae,rmse,delta_mae,lower,upper,wins
+wti_actual,64,us,us,3.94542,5.61552,0.0,0.0,0.0,0
+wti_actual,64,us_image,us,3.99353,5.64524,0.04811,0.01133,0.08547,22
+wti_actual,64,us_local,us,3.86869,5.6415,-0.07673,-0.19045,0.02918,34
+wti_actual,64,us_local_image,us,3.914,5.67162,-0.03141,-0.14775,0.07609,33
+wti_actual,64,us_local_image,us_local,3.914,5.67162,0.04531,0.01232,0.08058,20
+stocks_actual,64,no_change,no_change,1029.1875,1304.49237,0.0,0.0,0.0,0
+stocks_actual,64,local,no_change,953.73366,1204.20113,-75.45384,-197.31082,31.39064,31
+stocks_actual,64,local_image,no_change,955.48053,1213.2077,-73.70697,-196.65588,34.05397,32
+stocks_actual,64,local_image,local,955.48053,1213.2077,1.74687,-3.785,8.07174,32

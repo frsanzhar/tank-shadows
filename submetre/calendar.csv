@@ -1,0 +1,4 @@
+panel,dates,pairs,minimum_gap_days,within_30_days
+satellite,1,0,,0
+aerial,4,3,633,0
+combined,5,4,370,0
