@@ -2,17 +2,17 @@
 
 ### Can a satellite see an oil inventory change before the market prices it in?
 
-On 14 April 2022, the shadow inside a storage tank in Durban measured 54 pixels. Six days later it measured 73. A longer shadow might mean the roof had fallen. But the shadow **outside the same tank** had grown almost proportionally, from 73 to 98 pixels. The wall had presumably stayed the same height. What else had changed?
+A shadow on a floating roof can reveal how far the roof sits below the rim. The hard part is deciding where the shadow ends when the roof itself is dark. We tested two ways of making that decision on **149 satellite crops of 40 tanks** near Durban, South Africa.
 
-![WorldView crops of B09 on two dates and a failure on B08. Teal lines measure the inner shadow and amber lines the external shadow.](durban/comparison.png)
+![Three new cases. Adaptive contrast finds the visible edge on A01 and C04 but overshoots a short shadow on A02.](validation/edges.png)
 
-*Left and centre show tank B09. On the right, the algorithm crosses much of B08's illuminated roof before finding a bright edge. Lines show median widths placed on the central transect. Cropped and annotated imagery © Maxar Technologies 2022, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). [Source files and attribution](durban/README.md).*
+*Orange shows the fixed threshold, teal the adaptive detector and white the approximate visual reading. A02 illustrates a failure. Cropped and annotated imagery © Maxar Technologies 2022, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). [Sources](validation/README.md).*
 
-**The field result.** The original estimator returned 31 widths from 48 candidate observations. A subsequent physical check flagged 12 of those returns. This sample supports studying edge detection and its failures. Without tank gauges, it cannot establish the accuracy of liquid levels or barrels in storage.
+**Field result.** On 27 new dark views with visually readable edges, the adaptive method came within 10 pixels of the visual reading **20 times**, up from **4** for the original method. These are comparisons with approximate image annotations. We lack the gauge readings needed to validate oil volumes.
 
-**The market result.** A separate historical test found almost no improvement over a no-change weekly WTI forecast using lagged US inventory data. The two Durban scenes do not enter the price regression. Testing an informational advantage would require many more dated observations available before each forecast.
+**The market result.** A separate historical test found almost no improvement over a no-change weekly WTI forecast using lagged US inventory data. The Durban images do not enter the price regression. Testing an informational advantage would require many more dated observations available before each forecast.
 
-[Real image experiment](#2-the-durban-experiment) · [Price benchmark](#3-does-inventory-help-forecast-wti) · [Reproduce](#4-reproduce-the-work)
+[Model comparison](#3-dark-roofs-and-local-contrast) · [Price benchmark](#4-does-inventory-help-forecast-wti) · [Reproduce](#5-reproduce-the-work) · [MIT license](LICENSE)
 
 ## 1. From sunlight to barrels
 
@@ -32,7 +32,7 @@ The introduction of [Monitoring of Oil Tank Filling with Spaceborne SAR using Co
 
 In a vertical view the illuminated region is the intersection of the roof disk with a copy of the rim disk translated away from the sun. Along any parallel chord where both edges remain visible, the translation has the same length. A count of dark pixels would also depend on the curved boundary and on unrelated objects such as stairs.
 
-[tank.py](tank.py) samples 31 parallel lines across the central half of the diameter. Starting 1.5 pixels inside the sunward rim, it requires two dark samples followed eventually by three consecutive bright samples. It takes the median edge distance across at least 21 usable lines. The median absolute deviation (MAD) describes agreement between lines. It cannot detect a common bias in the assumed rim position.
+The original fixed-threshold model in [tank.py](tank.py) samples 31 parallel lines across the central half of the diameter. Starting 1.5 pixels inside the sunward rim, it requires two dark samples followed eventually by three consecutive bright samples. It takes the median edge distance across at least 21 usable lines. The median absolute deviation (MAD) describes agreement between lines. It cannot detect a common bias in the assumed rim position.
 
 For the synthetic example in [crop.png](crop.png), 43 pixels at 0.30 m/pixel and 35° solar elevation imply a 9.03 m gap in an 18 m tank, or **49.82% fill**. A one-pixel width error alone shifts fill by about 1.17 percentage points. Even perfect edge detection cannot correct an erroneous solar angle.
 
@@ -46,7 +46,13 @@ For the synthetic example in [crop.png](crop.png), 43 pixels at 0.30 m/pixel and
 
 The renderer and estimator share a physical model, exact metadata and strong contrast. The result checks code consistency. Real imagery introduces haze, uneven lighting, parallax and roof fittings. Thin shadows can disappear, while a fully shaded roof has no visible boundary. Rejected observations should remain missing. Substituting zero would manufacture inventory draws.
 
-## 2. The Durban experiment
+## 2. The original Durban experiment
+
+On 14 April 2022, the shadow inside a storage tank in Durban measured 54 pixels. Six days later it measured 73. A longer shadow might mean the roof had fallen. But the shadow **outside the same tank** had grown almost proportionally, from 73 to 98 pixels. The wall had presumably stayed the same height. What else had changed?
+
+![WorldView crops of B09 on two dates and a failure on B08. Teal lines measure the inner shadow and amber lines the external shadow.](durban/comparison.png)
+
+*Left and centre show tank B09. On the right, the algorithm crosses much of B08's illuminated roof before finding a bright edge. Lines show median widths placed on the central transect. Cropped and annotated imagery © Maxar Technologies 2022, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). [Source files and attribution](durban/README.md).*
 
 ### What was observed?
 
@@ -110,7 +116,52 @@ For **B09**, using the inner shadow alone suggests that the gap grew from 14.84 
 
 [All 58 crops](durban/crops) · [Rim annotations](durban/rims.csv) · [Original results](durban/measurements.csv) · [Exterior checks](durban/exterior.csv) · [Provenance and reuse terms](durban/README.md)
 
-## 3. Does inventory help forecast WTI?
+## 3. Dark roofs and local contrast
+
+### Why the original rule fails
+
+A sunlit patch of dark paint can be dimmer than the threshold of 115. When the detector keeps looking for a bright patch, it can cross the entire roof and stop near the far wall. On B08 on 14 April, the original width was 174 px, the approximate visual reading was 60 px and the new result is 63 px. This case motivated the change, so it belongs to the development set.
+
+The [adaptive detector](tank.py) uses the same 31 sun-aligned transects. Each begins at its own rim intersection so that a common shadow length should line up across the tank. Let $L$ and $R$ denote mean grayscale intensity in adjacent five-pixel windows before and after a possible edge. We score the local increase with
+
+$$
+C = \frac{R-L}{R+L+50}.
+$$
+
+A rise from 15 to 55 gives a score of 0.33 even though both sides are below 115. The constant dampens small fluctuations near black. We require a rise of at least 10 levels, $C \geq 0.10$, $L \leq 95$ and $R \geq 28$. A bright start also disqualifies a line. These empirical settings depend on the radiometry and resolution of the imagery.
+
+The algorithm searches for a boundary shared across the transects, allowing a linear tilt of up to 0.6 pixels per pixel of lateral displacement. It maximises the sum of eligible scores and refines the winning centre distance using the median offset to the strongest raw increase within two pixels. A return requires at least 16 supporting lines and a total score of 3.5. The centre search spans 5 pixels to 1.5 radii. Very thin or extensive shadows may therefore go unresolved or be mistaken for another feature. The tilt allows modest misalignment but does not correct off-nadir geometry.
+
+### What counted as an improvement?
+
+We froze the [comparison plan and detector](https://github.com/frsanzhar/tank-shadows/commit/bfc9a94) before scoring new images and [recorded the visual readings](https://github.com/frsanzhar/tank-shadows/commit/ca9861a) separately. The original 58 crops informed the design. The new set contains **91 crops from five additional tiles**. Two passes revisit the original 29 tanks. Three tiles cover 11 previously unseen tanks in cluster C. Some tiles share an overpass, and all observations come from the same region and month. See the [source inventory and extraction instructions](validation/README.md).
+
+We classified a view as dark if the 75th percentile of grayscale inside 55% of the tank radius was below 115. This describes image appearance. A deep shadow on light paint can qualify. We excluded 16 dome controls from candidate counts. Of 75 candidate observations, 56 had a legible centreline edge. The AI assistant read those edges on enlarged, sun-aligned images with five-pixel ticks. The readings and algorithms share rim annotations, so a misplaced rim can bias both. No independent surveyor or gauge verified these readings.
+
+The main comparison counts estimates within 10 pixels of the visual reading across **all labelled views**, including abstentions in the denominator. Ten pixels represent two ruler intervals, or about 3.05 m in the image plane. The second comparison uses only the exact same labelled views on which both methods returned a width.
+
+| New observations | Fixed threshold | Adaptive contrast |
+|---|---:|---:|
+| Within 10 px on dark views | 4 / 27 | **20 / 27** |
+| Within 10 px on brighter views | 25 / 29 | **28 / 29** |
+| Within 10 px overall | 29 / 56 | **48 / 56** |
+| Mean absolute difference on 40 common returns | 16.63 px | **1.75 px** |
+| Widths returned on all candidates | 48 / 75 | 55 / 75 |
+| Widths returned on dome controls | 0 / 16 | 0 / 16 |
+
+On the **27 dark labelled views**, the fixed model missed the tolerance eight times and abstained 15 times. The adaptive model missed three times and abstained four times. On the 11 dark cases both returned, mean absolute difference fell from 45.32 to 1.09 px. This small overlap omits several difficult cases. On the previously unseen cluster C, 20 of 25 labelled views met the tolerance with the original method and 24 with the adaptive one.
+
+### Where does the new rule still fail?
+
+On [A02 in the GeoEye-1 view](validation/crops/2022-04-20_GE01_2_A02.png), the adaptive method returned **91 px** against a visual reading near **10 px**. The original abstained. This view was 30.1° off nadir and the roof was mottled. A brightness transition inside the roof can look like a coherent shadow edge. The outer shadow measured 68 px, which also calls the 91 px result into question. This case disappears from the common-return metric. Across all 52 labelled adaptive returns the mean absolute difference was 3.97 px.
+
+The exterior check flagged two widths for each model and was inconclusive on 19 fixed and 22 adaptive returns. Neither method used it to select predictions. The development set also shows a trade-off. Candidate returns there fell from 31 to 27 out of 48, although all ten adaptive readings with visual references were within tolerance. The evidence supports better edge localisation on this sample. It cannot quantify liquid-level accuracy, stored volume or trading performance.
+
+In the [controlled experiment](validation/synthetic.csv), both methods returned all 360 original cases with 0.275 percentage points of mean absolute fill error. After multiplying every grayscale value by 0.32, the fixed method abstained on all 360. The adaptive method retained all 360 at the same rounded error. Uniform dimming isolates the threshold failure and leaves out real roof texture, sensor changes and parallax.
+
+[Predictions and visual references](validation/predictions.csv) · [Results by scene and brightness](validation/summary.csv) · [Comparison code](compare.py) · [All new crops](validation/crops)
+
+## 4. Does inventory help forecast WTI?
 
 A build might reflect weak demand and precede falling prices. Alternatively, firms may store crude because they already expect higher future prices. The same observed build can therefore have different implications. A public statistic may also have been anticipated. We start with a deliberately simple test of incremental predictive information.
 
@@ -134,7 +185,7 @@ with subscripts in calendar days. The two-week lag allows time for reporting, at
 
 Adding inventory to the mean worsened both scores. Against no change, the tiny absolute-error improvement reversed when larger misses received more weight. These are descriptive comparisons without a significance test. They offer little reason to prefer this specification. A national series also measures a different population from the visible tanks at one terminal.
 
-## 4. Reproduce the work
+## 5. Reproduce the work
 
 Tested with Python 3.14. From the repository root on macOS or Linux, run
 
@@ -145,21 +196,24 @@ python -m pip install -r requirements.txt
 python field.py
 python check_shadows.py
 python figure.py
+python compare.py
+python plot_edges.py
 python -m unittest -v
 python demo.py
-python tank.py crop.png crop.json
+python tank.py crop.png crop.json --method adaptive
+python tank.py crop.png crop.json --method fixed
 python benchmark.py
 ```
 
-The committed crops and time series support offline analysis after installation. Run the three field scripts in order. They regenerate the measurements and threshold sweep, audit the returned widths, then redraw the comparison figure. The tests check the regression results and the original synthetic cases. [Re-extract the crops from the source GeoTIFFs](durban/README.md#rebuild-crops-optional) for an independent data check.
+The committed data support offline analysis after installation. For the new comparison alone run `python compare.py` followed by `python plot_edges.py`. The first script verifies the new RGB samples and regenerates the per-crop, summary and synthetic tables. The second redraws the three examples above. The older `field.py`, `check_shadows.py` and `figure.py` reproduce the fixed-threshold study in section 2. Original GeoTIFF extraction is optional for both [development](durban/README.md#rebuild-crops-optional) and [additional data](validation/README.md#rebuild-from-source-tiles).
 
-The satellite images and illustrations derived from them carry a [noncommercial licence](durban/README.md). Commercial use would require separate rights.
+The CLI now defaults to adaptive contrast. Use `--method fixed` to reproduce the original estimator. The Python function `measure()` keeps its original default for compatibility. Pass `method="adaptive"` to opt in. When shell height is unknown, use `adaptive_shadow()` for apparent width and gap only.
 
 Running `python benchmark.py --refresh` downloads both source series and overwrites the weekly sample and forecasts. Revisions may change results. The demo regenerates the example files, so keep new crops under separate names.
 
-To analyse a new scene, supply a north-up, near-nadir optical crop with square ground pixels and a copy of [crop.json](crop.json). Set `x,y` to the inner rim centre in pixels from the upper left, `radius` in pixels, `scale` in metres per pixel and `height` in metres. Use acquisition-time sun `azimuth` clockwise from north and `elevation` above the horizon, both in degrees. Choose a grayscale `threshold` between shaded and illuminated roof brightness on the 0–255 scale. Inspect the boundary manually. The program requires a known tank and does not locate tanks automatically.
+To analyse a new scene, supply a north-up, near-nadir optical crop with square ground pixels and a copy of [crop.json](crop.json). Set `x,y` to the inner rim centre in pixels from the upper left, `radius` in pixels, `scale` in metres per pixel and `height` in metres. Use acquisition-time sun `azimuth` clockwise from north and `elevation` above the horizon, both in degrees. Only the fixed method uses a grayscale `threshold` between shaded and illuminated roof brightness on the 0–255 scale. Inspect the boundary manually. The program requires a known tank and does not locate tanks automatically.
 
-## 5. The next empirical test
+## 6. The next empirical test
 
 Begin with repeated, licensed high-resolution observations of a fixed set of confirmed crude tanks at Cushing. Compare roof estimates against independent gauge readings on held-out dates. Report both error and rejection rates by solar angle. For changes, compare the same tanks on consecutive dates so a cloud over one large tank cannot masquerade as a decline.
 
@@ -167,4 +221,4 @@ Then timestamp when each image actually became available. First test whether the
 
 ## License
 
-The original software and accompanying documentation are available under the [MIT License](LICENSE). Third-party data retain their own terms. The Maxar satellite imagery and figures containing it are shared under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). See [image credits and modifications](durban/README.md).
+The original software and accompanying documentation are available under the [MIT License](LICENSE). Third-party data retain their own terms. The Maxar satellite imagery and figures containing it are shared under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). See credits for the [original images](durban/README.md) and [additional images](validation/README.md).
