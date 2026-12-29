@@ -15,3 +15,17 @@
 We used the original A and B layouts and a visually selected group C in another industrial area of Durban. We cannot verify the individual products, roof types or gauge levels. Obvious domes serve as negative controls. C IDs are local and consistent by position. New acquisitions with greater off-nadir angles stress the near-vertical assumption.
 
 [rims.csv](rims.csv) gives zero-based source pixel centres and radii. As in the [original sample](../durban/README.md), a local search for bright circular rims refined visual starting points. Initial radii for C ranged from 30 to 76 pixels. Three smaller circles (C07 on 14 and 20 April and C11 on 20 April) received manual centre/radius adjustments after visual inspection. The 448 × 448 RGB crops are losslessly encoded without rotation or rescaling. Each hash covers the decoded, row-major RGB bytes. Labels were read by the AI assistant on separate enlarged, sun-aligned views with a five-pixel ruler, before model scoring. Blank readings denote controls or ambiguous boundaries. No exposure adjustment was applied. The main limitations are shared rim placement, subjective visual judgements, selection of readable cases and repeated sites. See the [comparison plan](protocol.md).
+
+## Rebuild from source tiles
+
+The default comparison uses the committed crops. To rebuild them from the five GeoTIFFs instead, run from the repository root with the virtual environment active. Local filenames use the scene keys because two tiles from the same pass may share a source filename.
+
+```bash
+python -m pip install rasterio==1.5.2
+mkdir -p /tmp/tank-validation
+python -c 'import json; [print(k, s["url"]) for k,s in json.load(open("validation/scenes.json")).items()]' |
+  while read -r key url; do curl -fL "$url" -o "/tmp/tank-validation/$key.tif"; done
+python extract.py /tmp/tank-validation --validation
+```
+
+For the original extraction we used HTTP range requests to read only the relevant blocks of the cloud-optimized GeoTIFFs. The extractor checks the UTM grid and RGB hash of each window before saving it. The annotated comparison figure enlarges three centre crops, offsets the lines for readability and adds labels.

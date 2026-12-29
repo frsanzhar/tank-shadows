@@ -1,0 +1,5 @@
+sample,method,attempted,returned,mean_abs_pp
+original,fixed,360,360,0.275
+original,adaptive,360,360,0.275
+dim,fixed,360,0,
+dim,adaptive,360,360,0.275
