@@ -1,0 +1,5 @@
+date,metres_per_px,metadata,patches_sha256
+2019-08-12,0.6,https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/ok_m_3509603_nw_14_060_20190812_20190926,f31dcc0dbf08df8d3b26d5f73e53946d922fa303c825ca6c4508653b0ec00e99
+2021-05-06,0.6,https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/ok_m_3509603_nw_14_060_20210506,430ed8825a60cea56d219e08f1210091e9852fd3445fb6ff04b59c2d1ff2406e
+2023-06-15,0.3,https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/ok_m_3509603_nw_14_030_20230615_20230927,7b237ffe56aab40966cfa2d11b0e9ddbfd906a702184e7ed1a0fe8a6dbf14791
+2025-04-15,0.6,https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/ok_m_3509603_nw_14_060_20250415,59de2f1b6c241edaf10858de32b33af5c121dc3f3685c902bca99d8aee29e2ba
