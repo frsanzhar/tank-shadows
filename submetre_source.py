@@ -1,10 +1,11 @@
 """Rebuild public NAIP grayscale patches and the newer EIA extract (optional)."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 import hashlib
 import json
 from pathlib import Path
-from urllib.request import urlopen
+import subprocess
 
 import numpy as np
 from PIL import Image
@@ -53,16 +54,20 @@ def save_windows(output, windows):
     np.savez_compressed(output / "naip.npz", **arrays)
 
 
+def fetch(url):
+    # Use the operating system's curl trust store, including on macOS.
+    return subprocess.check_output(["curl", "-fsSL", "--retry", "2",
+                                    "--max-time", "90", url])
+
+
 def download():
     import rasterio
     from rasterio.windows import Window
 
-    with urlopen("https://planetarycomputer.microsoft.com/api/sas/v1/token/naip",
-                 timeout=60) as response:
-        token = json.load(response)["token"]
-    for name in ITEMS:
-        with urlopen(NAIP + name, timeout=60) as response:
-            item = json.load(response)
+    token = json.loads(fetch("https://planetarycomputer.microsoft.com/api/sas/v1/token/naip"))["token"]
+
+    def window_for(name):
+        item = json.loads(fetch(NAIP + name))
         scale = item["properties"]["gsd"]
         with rasterio.open(item["assets"]["image"]["href"] + "?" + token) as ds:
             r, c = ds.index(702980, 3980800)
@@ -70,7 +75,10 @@ def download():
                     ds.xy(r, c, offset="ul"), [702979.8, 3980800.2], rtol=0, atol=.001):
                 raise ValueError("Unexpected source grid")
             window = Window(c, r, round(1980 / scale), round(1320 / scale))
-            yield item, ds.read((1, 2, 3), window=window).transpose(1, 2, 0)
+            return item, ds.read((1, 2, 3), window=window).transpose(1, 2, 0)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        yield from pool.map(window_for, ITEMS)
 
 
 def save_stocks(output, raw):
@@ -90,6 +98,5 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     output = parser.parse_args().output
     output.mkdir(exist_ok=True, parents=True)
-    with urlopen(STOCKS, timeout=90) as response:
-        save_stocks(output, response.read())
+    save_stocks(output, fetch(STOCKS))
     save_windows(output, download())

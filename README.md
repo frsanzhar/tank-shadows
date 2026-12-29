@@ -12,7 +12,9 @@ A shadow on a floating roof can reveal how far the roof sits below the rim. The 
 
 **Cushing price test.** In 211 historical Sentinel-2 scenes, the tanks were too small for the native detector. An interpolated version raised weekly WTI forecast error from \$3.945 to \$3.994 per barrel on 64 matched dates. [See the Cushing backtest and its limits](#5-cushing-satellite-backtest).
 
-[Model comparison](#3-dark-roofs-and-local-contrast) · [Price benchmark](#4-does-inventory-help-forecast-wti) · [WTI backtest](#5-cushing-satellite-backtest) · [Reproduce](#6-reproduce-the-work) · [MIT license](LICENSE)
+**Higher-resolution follow-up.** One public SpaceEye-T date and four aerial surveys allowed a limited check against actual Cushing stocks. The adjusted index missed both inventory draws. In the separate weekly test, adding Sentinel-2 to national and local inventories raised WTI error from \$3.869 to \$3.914 per barrel. [See the comparison](#6-higher-resolution-and-actual-cushing-stocks).
+
+[Model comparison](#3-dark-roofs-and-local-contrast) · [Price benchmark](#4-does-inventory-help-forecast-wti) · [WTI backtest](#5-cushing-satellite-backtest) · [Reproduce](#7-reproduce-the-work) · [MIT license](LICENSE)
 
 ## 1. From sunlight to barrels
 
@@ -206,7 +208,7 @@ We tested two observable substitutes and kept them separate.
 1. **Interpolated adaptive signal.** Enlarge each red-band window eightfold by bilinear interpolation and apply the existing detector with the corresponding pixel scale. It returned 4,159 apparent gaps. Interpolation adds no optical detail. These outputs can reflect mixed pixels, roof brightness and registration errors. For consecutive observations up to 30 days apart, require at least five of the same tanks on both dates. Take the negative median gap change, so a rising roof gives a positive signal. Of 205 pairs, 126 qualified.
 2. **Native brightness contrast.** Divide the inner disk of each tank into sunward and opposite halves. Track the change in their normalised brightness difference across the fixed panel. This comparison needs no resolved shadow edge.
 
-A useful intermediate question is whether these proxies follow **local inventory changes**. Matching each acquisition to the nearest [EIA Cushing stock observation](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?f=W&n=PET&s=W_EPC0_SAX_YCUOK_MBBL) gave a Pearson correlation of −0.016 for the adaptive signal (52 comparisons) and −0.028 for brightness contrast (69). The local series covers more tanks than the sample. Some image intervals overlap. These [diagnostics](cushing/inventory_check.csv) are descriptive, and local stocks never enter the price models.
+A useful intermediate question is whether these proxies follow **local inventory changes**. Matching each acquisition to the nearest [EIA Cushing stock observation](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?f=W&n=PET&s=W_EPC0_SAX_YCUOK_MBBL) gave a Pearson correlation of −0.016 for the adaptive signal (52 comparisons) and −0.028 for brightness contrast (69). The local series covers more tanks than the sample. Some image intervals overlap. These [diagnostics](cushing/inventory_check.csv) are descriptive, and local stocks stay out of the section 5 price models.
 
 ### A comparison on identical Fridays
 
@@ -234,7 +236,51 @@ For this sample, retaining the original benchmark is the better-supported decisi
 
 [Methods and image credits](cushing/README.md) · [Tank-level observations](cushing/observations.csv) · [Image pairs](cushing/pairs.csv) · [Weekly forecasts](cushing/forecasts.csv) · [All model scores](cushing/scores.csv)
 
-## 6. Reproduce the work
+## 6. Higher resolution and actual Cushing stocks
+
+**Does seeing a sharper edge solve the forecasting problem?** A satellite price test needs observations that are both detailed enough to measure a roof and frequent enough to measure a change before the next forecast. The public sources we located satisfy these conditions separately.
+
+[SI Imaging Services](https://www.linkedin.com/posts/si-imaging-services_cushing-oil-oklahoma-activity-7464480384764981248-62CY) published two close-ups and an overview from **20 April 2026**, outside the 2019–24 backtest. The provider quotes 25 cm for SpaceEye-T. The public files are reduced JPEG previews. Matching seven centres to our earlier map gives approximately **0.61 m per displayed pixel** in the overlapping close-up. The adaptive detector returned 10 widths in 17 attempts across the two close-ups, versus 11 for the fixed method. These counts measure coverage. We have no independent roof readings for this date.
+
+For sub-metre optical imagery that leaves **one satellite date, zero satellite changes and no weekly WTI score**. The original rule requires two observations within 30 days. The closest pair, even allowing aircraft, is 370 days apart. Repeating a preview or carrying a year-old reading into each Friday would manufacture a sample.
+
+### Do the observed shadows track EIA inventory?
+
+[USDA aerial surveys](submetre/naip.csv) at 0.30–0.60 m per pixel give four additional dates over the original 53 tanks. The images reveal a second problem. On unadjusted pixels, the adaptive method returned 27 widths across 212 attempts, including **zero** in 2025 despite visible shadows. Only one tank had usable inner and exterior widths across any adjacent surveys. After seeing this failure we tested a local contrast stretch. It raised coverage to 111/212. In 2025, 18 of 39 returned widths were exactly seven pixels, a warning that the algorithm can select a rim feature repeatedly.
+
+![Four matched tanks with inner and exterior widths on 15 April 2025 from an aircraft and 20 April 2026 from a satellite](submetre/comparison.png)
+
+*The lines place measured widths on the central chord. The images show the original tones and the readings use the contrast stretch. For E14 the exterior line extends into the surrounding ground in 2026. An overlong exterior reading inflates the index. USDA NAIP 2025 and SpaceEye-T © 2026 Satrec Initiative, distributed by SI Imaging Services, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Cropped, resized and annotated. [Sources and methods](submetre/README.md).*
+
+Without verified acquisition times or wall heights we used section 2's dimensionless index, $1-w_{\mathrm{in}}/w_{\mathrm{out}}$. We matched the same tanks at both ends of each interval and took the median of their individual changes. A positive reading suggests a rise. The comparison series is [EIA weekly Cushing crude stocks excluding the SPR](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?f=W&n=PET&s=W_EPC0_SAX_YCUOK_MBBL) on the nearest Fridays. The index uses percentage points and the EIA series covers the entire hub in millions of barrels. Only direction is comparable here.
+
+| Image dates | Source | Common tanks | Index change (pp) | EIA change (million bbl) |
+|---|---|---:|---:|---:|
+| Aug 2019 to May 2021 | Aircraft | 9 | +13.16 | +1.084 |
+| May 2021 to Jun 2023 | Aircraft | 1 | +38.05 | −3.870 |
+| Jun 2023 to Apr 2025 | Aircraft | 4 | +5.26 | −17.016 |
+| Apr 2025 to Apr 2026 | Aircraft to satellite | 4 | +12.46 | +5.549 |
+
+The adjusted index rose in **every interval**, missing both draws. Only the first interval met the five-tank threshold, and moving both EIA dates one week earlier reverses the sign of that build. In the mixed comparison, two tank readings rose and two fell. Using a shared exterior-to-radius ratio within each frame gave more matches but still missed the largest draw. Four intervals with changing membership give little evidence of reliable inventory measurement. [All variants, dates and tank IDs](submetre/changes.csv).
+
+### Does the earlier satellite signal add information beyond local inventories?
+
+We can test this narrower question on the **same 64 Fridays** as section 5. We added the weekly change in actual Cushing stocks ending 14 days before each forecast, using the national benchmark's lag. We fitted corrections to earlier national forecast errors using local inventory, the earlier interpolated Sentinel-2 signal, or both. The higher-resolution images play no part in these regressions.
+
+| Forecast of next week's WTI change | MAE (USD/bbl) | RMSE (USD/bbl) |
+|---|---:|---:|
+| Original US inventory model | 3.9454 | **5.6155** |
+| US + Sentinel-2 | 3.9935 | 5.6452 |
+| US + lagged Cushing stocks | **3.8687** | 5.6415 |
+| US + lagged Cushing stocks + Sentinel-2 | 3.9140 | 5.6716 |
+
+Adding local inventories reduced MAE by \$0.0767 per barrel, though RMSE rose and the paired 95% interval for the MAE difference included zero (−0.1905 to +0.0292). Holding local inventories in the model, **adding imagery raised MAE by \$0.0453** (interval +0.0123 to +0.0806). It helped on 20 of 64 dates. The combined model's advantage over the original benchmark therefore gives no evidence of an image benefit.
+
+We also simulated a forecast of **the current Friday’s change in Cushing inventory** using the same information cutoff. On those 64 dates the no-change MAE was 1,029.2 thousand barrels. Using lagged Cushing changes reduced it to 953.7 thousand. Adding the image signal raised it to 955.5 thousand, a difference of +1.7 thousand barrels (interval −3.8 to +8.1 thousand). The result is consistent with no gain. This weekly target differs from section 5's stock change between image dates.
+
+[Study design](submetre/design.md) · [Public imagery and data lineage](submetre/README.md) · [Tank measurements](submetre/observations.csv) · [Weekly forecasts](submetre/weekly.csv) · [Paired errors and intervals](submetre/scores.csv)
+
+## 7. Reproduce the work
 
 Tested with Python 3.14. From the repository root on macOS or Linux, run
 
@@ -255,9 +301,12 @@ python benchmark.py
 python cushing_images.py
 python cushing_backtest.py
 python cushing_figure.py
+python submetre_images.py
+python submetre_eval.py
+python submetre_figure.py
 ```
 
-The committed data support offline analysis after installation. For Cushing alone run the final three scripts. They verify the committed image windows, generate signals, score both timing scenarios and redraw the weekly results. [Optional source rebuild](cushing/README.md#reproduction).
+The committed data support offline analysis after installation. The three `cushing_` scripts reproduce section 5, including both timing scenarios. The three `submetre_` scripts above reproduce section 6 using the archived data. [Sentinel-2 rebuild](cushing/README.md#reproduction) · [NAIP and EIA rebuild](submetre/README.md#reproduction).
 
 For the Durban comparison alone run `python compare.py` followed by `python plot_edges.py`. The first script verifies the new RGB samples and regenerates the per-crop, summary and synthetic tables. The second redraws the three examples above. The older `field.py`, `check_shadows.py` and `figure.py` reproduce the fixed-threshold study in section 2. Original GeoTIFF extraction is optional for both [development](durban/README.md#rebuild-crops-optional) and [additional data](validation/README.md#rebuild-from-source-tiles).
 
@@ -267,12 +316,12 @@ Running `python benchmark.py --refresh` downloads both source series and overwri
 
 To analyse a new scene, supply a north-up, near-nadir optical crop with square ground pixels and a copy of [crop.json](crop.json). Set `x,y` to the inner rim centre in pixels from the upper left, `radius` in pixels, `scale` in metres per pixel and `height` in metres. Use acquisition-time sun `azimuth` clockwise from north and `elevation` above the horizon, both in degrees. Only the fixed method uses a grayscale `threshold` between shaded and illuminated roof brightness on the 0–255 scale. Inspect the boundary manually. The program requires a known tank and does not locate tanks automatically.
 
-## 7. The next empirical test
+## 8. The next empirical test
 
-Repeat the Cushing study with sub-metre imagery, acquisition and delivery logs, and a fixed panel of confirmed floating-roof crude tanks. Compare roof estimates against independent gauge readings on held-out dates. Report both error and rejection rates by solar angle. For changes, compare the same tanks on consecutive dates so a cloud over one large tank cannot masquerade as a decline.
+Obtain repeated sub-metre optical observations within 30 days of one another, acquisition and delivery logs, and a fixed panel of confirmed floating-roof crude tanks. Compare roof estimates against independent gauge readings on held-out dates. Report both error and rejection rates by solar angle. For changes, compare the same tanks on consecutive dates so a cloud over one large tank cannot masquerade as a decline.
 
 Then timestamp when each image actually became available. First test whether the aggregate improves a forecast of the next local inventory release over public information alone. Only then add the image signal to a price model, freeze the design before a fresh holdout and use paired block bootstrap intervals for loss differences. This sequence separates measurement failure from a market that already knows the news.
 
 ## License
 
-The original software and accompanying documentation are available under the [MIT License](LICENSE). Third-party data retain their own terms. The Maxar satellite imagery and figures containing it are shared under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). See credits for the [original images](durban/README.md) and [additional images](validation/README.md). The Cushing study contains modified Copernicus Sentinel data (2019–2024). See [Cushing source terms and credits](cushing/README.md#data-lineage).
+The original software and accompanying documentation are available under the [MIT License](LICENSE). Third-party data retain their own terms. The Maxar satellite imagery and figures containing it are shared under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). See credits for the [original images](durban/README.md) and [additional images](validation/README.md). The Cushing study contains modified Copernicus Sentinel data (2019–2024). See [Cushing source terms and credits](cushing/README.md#data-lineage). The SpaceEye-T previews and derived comparison are credited under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [higher-resolution imagery credits](submetre/README.md#sources-and-rights).
