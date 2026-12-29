@@ -54,3 +54,14 @@ retrospective test of a new signal on a familiar period.
   from the holdout. For a direct comparison with the previous Sentinel-2
   study intersect the test dates and retain each model's original training
   history. Explicitly distinguish that comparison from the nested comparisons.
+
+### Timing amendment before radar scoring
+
+Reading the original benchmark code revealed that fitting on all preceding
+rows can include a spot-price change ending on the origin Friday. That is
+too late for the 00:00 UTC assumption. Preserve the frozen national forecasts
+for an exact replication, labelled archived. For the forecast interpretation
+also refit the national component at each origin from 2000 with price outcomes
+ending strictly earlier. Recompute all corrections, including the optical
+comparison, against that series. Present the corrected result first. No
+inventory model uses the WTI forecast as an input.
