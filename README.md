@@ -164,3 +164,7 @@ To analyse a new scene, supply a north-up, near-nadir optical crop with square g
 Begin with repeated, licensed high-resolution observations of a fixed set of confirmed crude tanks at Cushing. Compare roof estimates against independent gauge readings on held-out dates. Report both error and rejection rates by solar angle. For changes, compare the same tanks on consecutive dates so a cloud over one large tank cannot masquerade as a decline.
 
 Then timestamp when each image actually became available. First test whether the aggregate improves a forecast of the next local inventory release over public information alone. Only then add the image signal to a price model, freeze the design before a fresh holdout and use paired block bootstrap intervals for loss differences. This sequence separates measurement failure from a market that already knows the news.
+
+## License
+
+The original software and accompanying documentation are available under the [MIT License](LICENSE). Third-party data retain their own terms. The Maxar satellite imagery and figures containing it are shared under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). See [image credits and modifications](durban/README.md).
