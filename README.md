@@ -10,13 +10,15 @@ A shadow on a floating roof can reveal how far the roof sits below the rim. The 
 
 **Field result.** On 27 new dark views with visually readable edges, the adaptive method came within 10 pixels of the visual reading **20 times**, up from **4** for the original method. These are comparisons with approximate image annotations. We lack the gauge readings needed to validate oil volumes.
 
+**Combined forecast.** Radar and optical signals together reduced next-week inventory error by about 22,000 barrels against a control trained on the same dates. The uncertainty intervals include zero. WTI error barely changed in 2022–24 and rose in the 2025 check. [See the paired comparison](#8-combining-radar-and-optical-observations).
+
 **Cushing radar result.** Across 251 historical Sentinel-1 images we measured changes in radar returns around the original 53 tanks. The radar signal tracked some inventory movements between passes ($r=+0.401$ in 2022–24). On 81 forecast Fridays, adding radar raised average WTI error from \$3.502 to \$3.522 per barrel. [See the radar study and timing correction](#7-sentinel-1-radar-over-cushing).
 
 **Earlier Cushing price test.** In 211 historical Sentinel-2 scenes, the tanks were too small for the native detector. An interpolated version raised weekly WTI forecast error from \$3.945 to \$3.994 per barrel on 64 matched dates. [See the Cushing backtest and its limits](#5-cushing-satellite-backtest).
 
 **Higher-resolution follow-up.** One public SpaceEye-T date and four aerial surveys allowed a limited check against actual Cushing stocks. The adjusted index missed both inventory draws. [See the comparison](#6-higher-resolution-and-actual-cushing-stocks).
 
-[Model comparison](#3-dark-roofs-and-local-contrast) · [Price benchmark](#4-does-inventory-help-forecast-wti) · [WTI backtest](#5-cushing-satellite-backtest) · [Radar](#7-sentinel-1-radar-over-cushing) · [Reproduce](#8-reproduce-the-work) · [MIT license](LICENSE)
+[Model comparison](#3-dark-roofs-and-local-contrast) · [Price benchmark](#4-does-inventory-help-forecast-wti) · [WTI backtest](#5-cushing-satellite-backtest) · [Radar](#7-sentinel-1-radar-over-cushing) · [Combined study](#8-combining-radar-and-optical-observations) · [Reproduce](#9-reproduce-the-work) · [MIT license](LICENSE)
 
 ## 1. From sunlight to barrels
 
@@ -338,7 +340,61 @@ The price ranking reverses when local inventories are included. For the last row
 
 [Measurement and timing details](radar/README.md) · [251 image sources](radar/scenes.csv) · [EIA comparison](radar/inventory_check.csv) · [Weekly forecasts](radar/forecasts.csv) · [Matched sensors](radar/overlap.csv) · [Scores and uncertainty](radar/scores.csv)
 
-## 8. Reproduce the work
+## 8. Combining radar and optical observations
+
+**Can two imperfect measurements help each other?** Radar can follow shifts in strong reflections even when clouds hide a roof. The optical proxy depends on light and contrast. If the two instruments capture different information about inventory, a model that sees both may improve on either alone. It also has fewer dates from which to learn.
+
+We kept the [radar offset](#7-sentinel-1-radar-over-cushing) and [interpolated optical signal](#5-cushing-satellite-backtest) from the same 53-tank panel. We joined them by what was available before each forecast. The two passes can occur on different days and cover different intervals. Combining the forecasts does not recover detail below either sensor's resolution.
+
+We [recorded the design](fusion/protocol.md) before scoring the combination. The 2022–24 comparison revisits a known sample. For a later check we extended the series with **29 Sentinel-1A and 39 usable Sentinel-2 scenes from 2025** and another 47 eligible Fridays. Both signals were fresh on 36 of 147 earlier Fridays and 9 of 47 later Fridays.
+
+![Satellite coverage by Friday and changes in inventory and WTI forecast errors with paired uncertainty intervals](fusion/comparison.png)
+
+*The top panel counts weeks with observations that meet the assumed timing rules. The lower panel compares the joint regression with an inventory model fitted on exactly the same dates. Values below zero favour adding the images.*
+
+### How should we compare the models?
+
+The **joint model** fits separate slopes for radar, optical and the lagged change in [EIA Cushing stocks](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?f=W&n=PET&s=W_EPC0_SAX_YCUOK_MBBL). For [WTI](https://fred.stlouisfed.org/series/DCOILWTICO) it uses those predictors to correct the national model's past errors under section 7's price cutoff. The **forecast average** gives equal weight to the two separately fitted single-sensor predictions. This lets each use weeks when the other instrument was missing.
+
+There are two useful controls. To isolate the information in the images, fit an inventory model only on the same shared training weeks as the joint model. To judge whether the combination is worth using, also compare with the earlier models that had access to their full histories. At the first 2022 forecast, the joint regression had only 20 mature examples for the current inventory change, compared with 73 for radar and 34 for optical.
+
+### Results on the same forecast dates
+
+Each cell is mean absolute error. The first two columns measure weekly inventory changes in **thousands of barrels**. The third measures the next Friday's WTI change in **USD per barrel**. Lower values are better. Each row uses the period's identical test dates. The single-sensor rows retain their own training histories.
+
+| Period | Model | Current inventory | Next inventory | Next WTI |
+|---|---|---:|---:|---:|
+| 2022–24 · 36 weeks | Inventory, shared training dates | 1,021.8 | 1,166.1 | 3.895 |
+| | Radar + inventory | 1,008.8 | 1,128.8 | 4.047 |
+| | Optical + inventory | 1,006.2 | 1,109.3 | 3.981 |
+| | Equal forecast average | 998.7 | 1,119.0 | 4.003 |
+| | **Joint model** | **1,037.4** | **1,144.3** | **3.898** |
+| 2025 · 9 weeks | Inventory, shared training dates | 517.9 | 623.9 | 1.946 |
+| | Radar + inventory | 573.3 | 619.3 | 1.912 |
+| | Optical + inventory | 519.5 | 740.6 | 1.905 |
+| | Equal forecast average | 546.4 | 674.3 | 1.908 |
+| | **Joint model** | **516.5** | **601.9** | **2.276** |
+
+**Inventory.** The joint model lowered next-week error by about 21.9 thousand barrels in each period against the shared-training control. The paired 95% intervals for that difference were −121.2 to +72.8 thousand barrels and −148.9 to +116.2 thousand barrels. Both include zero. In 2022–24, letting the inventory control use all eligible training dates brought its error down to 1,097.2 thousand barrels, beating the joint model. The apparent gain depends on the comparison.
+
+**Prices.** In 2022–24 the joint forecast beat both previous single-sensor forecasts, yet its error was marginally higher than the shared-training inventory control. Fitting radar alone on those same training dates gave 3.882 USD/bbl. In 2025 the joint model raised error by 0.330 USD/bbl against the control and lost to both single-sensor models. Nine weeks give little precision. The evidence does not support adding both signals to a weekly WTI model.
+
+### What happens when a satellite observation is missing?
+
+We also tried a rule that makes a prediction on every eligible Friday. Use the joint model when both signals are fresh, the available single-sensor model when only one is fresh, and the inventory model otherwise. Here the control uses all eligible training dates.
+
+| Period | Current inventory MAE | Next inventory MAE | WTI MAE |
+|---|---:|---:|---:|
+| 2022–24 · 147 weeks, inventory only | 955.4 | 1,033.2 | 3.3021 |
+| 2022–24 · available sensors | 968.1 | 1,058.3 | 3.2996 |
+| 2025 · 47 weeks, inventory only | 753.0 | 716.7 | 2.1102 |
+| 2025 · available sensors | 731.9 | 704.5 | 2.2038 |
+
+The all-week rule reduced both inventory errors in 2025 after increasing them in 2022–24. Its earlier price advantage was about a quarter of a cent per barrel and reversed in 2025. Requiring the recorded archive timestamps before every cutoff left just **four and six** scorable joint weeks respectively. The direction of the price comparison reversed under that check. This sensitivity, the different observation intervals and limited shared history make a persistent advantage difficult to establish.
+
+[Sources and methods](fusion/README.md) · [Observation calendar](fusion/calendar.csv) · [Individual forecasts](fusion/forecasts.csv) · [All comparisons and intervals](fusion/scores.csv)
+
+## 9. Reproduce the work
 
 Tested with Python 3.14. From the repository root on macOS or Linux, run
 
@@ -365,9 +421,12 @@ python submetre_figure.py
 python radar_images.py
 python radar_backtest.py
 python radar_figure.py
+python fusion_images.py
+python fusion_backtest.py
+python fusion_figure.py
 ```
 
-The committed data support offline analysis after installation. The three `cushing_` scripts reproduce section 5, including both timing scenarios. The three `submetre_` scripts above reproduce section 6 using the archived data. The three `radar_` scripts above check the Sentinel-1 windows, rebuild section 7 and regenerate the figure. [Radar rebuild](radar/README.md#reproduction) · [Sentinel-2 rebuild](cushing/README.md#reproduction) · [NAIP and EIA rebuild](submetre/README.md#reproduction).
+The committed data support offline analysis after installation. The three `cushing_` scripts reproduce section 5, including both timing scenarios. The three `submetre_` scripts above reproduce section 6 using the archived data. The three `radar_` scripts above check the Sentinel-1 windows, rebuild section 7 and regenerate the figure. The final three scripts extend the image pairs through 2025 and reproduce the joint forecasts and coverage chart. [Combined study rebuild](fusion/README.md#reproduction) · [Radar rebuild](radar/README.md#reproduction) · [Sentinel-2 rebuild](cushing/README.md#reproduction) · [NAIP and EIA rebuild](submetre/README.md#reproduction).
 
 For the Durban comparison alone run `python compare.py` followed by `python plot_edges.py`. The first script verifies the new RGB samples and regenerates the per-crop, summary and synthetic tables. The second redraws the three examples above. The older `field.py`, `check_shadows.py` and `figure.py` reproduce the fixed-threshold study in section 2. Original GeoTIFF extraction is optional for both [development](durban/README.md#rebuild-crops-optional) and [additional data](validation/README.md#rebuild-from-source-tiles).
 
@@ -377,7 +436,7 @@ Running `python benchmark.py --refresh` downloads both source series and overwri
 
 To analyse a new scene, supply a north-up, near-nadir optical crop with square ground pixels and a copy of [crop.json](crop.json). Set `x,y` to the inner rim centre in pixels from the upper left, `radius` in pixels, `scale` in metres per pixel and `height` in metres. Use acquisition-time sun `azimuth` clockwise from north and `elevation` above the horizon, both in degrees. Only the fixed method uses a grayscale `threshold` between shaded and illuminated roof brightness on the 0–255 scale. Inspect the boundary manually. The program requires a known tank and does not locate tanks automatically.
 
-## 9. The next empirical test
+## 10. The next empirical test
 
 For radar, test whether a shorter repeat interval captures information before the next EIA release. Record actual feed delivery times and hold out a new period. For optical imagery, obtain repeated sub-metre observations within 30 days of one another, acquisition and delivery logs, and a fixed panel of confirmed floating-roof crude tanks. Compare roof estimates against independent gauge readings on held-out dates. Report both error and rejection rates by solar angle. For changes, compare the same tanks on consecutive dates so a cloud over one large tank cannot masquerade as a decline.
 
@@ -385,4 +444,4 @@ Then timestamp when each image actually became available. First test whether the
 
 ## License
 
-The original software and accompanying documentation are available under the [MIT License](LICENSE). Third-party data retain their own terms. The Maxar satellite imagery and figures containing it are shared under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). See credits for the [original images](durban/README.md) and [additional images](validation/README.md). The Cushing study contains modified Copernicus Sentinel data (2019–2024). See [Cushing source terms and credits](cushing/README.md#data-lineage). The SpaceEye-T previews and derived comparison are credited under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [higher-resolution imagery credits](submetre/README.md#sources-and-rights). The radar study contains modified Copernicus Sentinel data (2019–2024). See [radar credits and licence](radar/README.md#sources-and-geometry).
+The original software and accompanying documentation are available under the [MIT License](LICENSE). Third-party data retain their own terms. The Maxar satellite imagery and figures containing it are shared under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). See credits for the [original images](durban/README.md) and [additional images](validation/README.md). The Cushing study contains modified Copernicus Sentinel data (2019–2024). See [Cushing source terms and credits](cushing/README.md#data-lineage). The SpaceEye-T previews and derived comparison are credited under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [higher-resolution imagery credits](submetre/README.md#sources-and-rights). The radar study contains modified Copernicus Sentinel data (2019–2024). See [radar credits and licence](radar/README.md#sources-and-geometry). The combined study also contains modified Copernicus Sentinel data (2025). [Extension data and credits](fusion/README.md#data-and-rights).
