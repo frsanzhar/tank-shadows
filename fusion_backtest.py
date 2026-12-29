@@ -17,9 +17,11 @@ SENSORS = ("radar", "optical")
 BOTH = ("local", "radar", "optical")
 
 
-def inputs():
+def inputs(extension=None):
     old = records(ROOT.parent / "weekly.csv")
     new = records(OUT / "weekly.csv")
+    if extension:
+        new.extend(records(extension / "weekly.csv"))
     weeks = records(ROOT.parent / "forecasts.csv")
     for row in new:
         weeks.append(dict(origin=row["origin"],
@@ -29,23 +31,29 @@ def inputs():
               for r in records(EIA / "stocks.csv")}
     radar = records(RADAR / "pairs.csv") + records(OUT / "s1/pairs.csv")
     optical = records(ROOT / "pairs.csv") + records(OUT / "s2/pairs.csv")
+    if extension:
+        stocks.update({date.fromisoformat(r["date"]): int(r["thousand_bbl"])
+                       for r in records(extension / "stocks.csv")})
+        radar.extend(records(extension / "s1/pairs.csv"))
+        optical.extend(records(extension / "s2/pairs.csv"))
     return weeks, stocks, radar, optical
 
 
-def calendar(weeks, stocks, radar, optical, strict):
+def calendar(weeks, stocks, radar, optical, strict, *, platforms=("SENTINEL-1A",)):
     """One decision per eligible Friday. An absent signal stays missing."""
+    radar = [r for r in radar if r["platform"] in platforms]
     for week in weeks:
         t = date.fromisoformat(week["origin"])
         if t.year < 2019:
             continue
         if week["last_price_outcome"] >= t:
             raise ValueError("Unavailable price used by national model")
-        a = radar_pair(radar, t, archive=strict)
+        a = radar_pair(radar, t, both=True, archive=strict)
         b = optical_pair(optical, t, "adaptive", strict=strict)
         availability = ("both" if a and b else "radar" if a else "optical" if b else "neither")
         ready = datetime.fromisoformat(a["end"]) + timedelta(hours=48) if a else None
         yield dict(scenario="archive" if strict else "primary", origin=t,
-                   period="training" if t < TEST else ("2022-24" if t.year < 2025 else "2025"),
+                   period="training" if t < TEST else ("2022-24" if t.year < 2025 else str(t.year)),
                    available=availability, radar=float(a["offset"]) if a else None,
                    optical=float(b["adaptive"]) if b else None,
                    radar_start=a["earlier"] if a else None, radar_end=a["later"] if a else None,
