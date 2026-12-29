@@ -1,0 +1,6 @@
+threshold,returned,candidates,paired,dome_returns,visual_returns,mean_abs_diff_px,median_abs_diff_px,max_abs_diff_px
+65,19,48,3,0,6,15.67,3.5,79.0
+90,24,48,8,0,7,3.29,2.0,7.0
+115,31,48,9,0,9,17.61,6.0,114.0
+140,29,48,8,0,9,20.28,6.0,114.0
+165,27,48,8,0,9,28.0,7.0,114.0

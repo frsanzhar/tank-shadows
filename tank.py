@@ -7,10 +7,17 @@ import numpy as np
 from PIL import Image
 
 
-def measure(image, x, y, radius, scale, height, elevation, azimuth, threshold):
-    if not all(map(math.isfinite, (x, y, radius, scale, height, elevation, azimuth, threshold))):
+class UnresolvedShadow(ValueError):
+    def __init__(self, valid_lines):
+        self.valid_lines = valid_lines
+        super().__init__("Insufficient resolved shadow edges")
+
+
+def measure_shadow(image, x, y, radius, scale, elevation, azimuth, threshold):
+    """Return apparent geometry without assuming a tank height or product."""
+    if not all(map(math.isfinite, (x, y, radius, scale, elevation, azimuth, threshold))):
         raise ValueError("Non-finite metadata")
-    if not (0 < elevation < 90 and scale > 0 and height > 0 and radius >= 15
+    if not (0 < elevation < 90 and scale > 0 and radius >= 15
             and 0 < threshold < 255):
         raise ValueError("Check sun elevation, dimensions and threshold")
     pixels = np.asarray(image.convert("L"))
@@ -30,14 +37,22 @@ def measure(image, x, y, radius, scale, height, elevation, azimuth, threshold):
         if dark[:2].all() and edges.size:
             widths.append(distance[edges[0]] - 0.5)
     if len(widths) < 21:
-        raise ValueError("Insufficient resolved shadow edges")
+        raise UnresolvedShadow(len(widths))
     width = float(np.median(widths))
     gap = width * scale * math.tan(math.radians(elevation))
-    if gap > height:
-        raise ValueError("Inferred roof below floor")
     return dict(width_px=width, valid_lines=len(widths),
                 mad_px=float(np.median(np.abs(np.array(widths) - width))),
-                gap_m=gap, fill=(height - gap) / height,
+                gap_m=gap)
+
+
+def measure(image, x, y, radius, scale, height, elevation, azimuth, threshold):
+    if not math.isfinite(height) or height <= 0:
+        raise ValueError("Invalid tank height")
+    result = measure_shadow(image, x, y, radius, scale, elevation, azimuth, threshold)
+    gap = result["gap_m"]
+    if gap > height:
+        raise ValueError("Inferred roof below floor")
+    return dict(**result, fill=(height - gap) / height,
                 volume_m3=math.pi * (radius * scale)**2 * (height - gap))
 
 
