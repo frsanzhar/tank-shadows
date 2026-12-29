@@ -180,6 +180,24 @@ def diagnostics(pairs, stocks):
                    contrast=pair["contrast"], change_kbbl=stocks[b]-stocks[a])
 
 
+def correlations(diag, primary):
+    """Descriptive checks separate changes between passes from weekly targets."""
+    def summary(period, target, feature, rows, x, y):
+        a, b = np.array([(float(r[x]), float(r[y])) for r in rows]).T
+        return dict(period=period, target=target, feature=feature, count=len(a),
+                    pearson=round(float(np.corrcoef(a, b)[0, 1]), 6),
+                    same_sign=int((a*b > 0).sum()))
+
+    sample = [r for r in diag if r["last_friday"] >= TEST and r["platform"] == "SENTINEL-1A"]
+    for key in ("offset", "contrast"):
+        yield summary("2022-24", "between_passes", key, sample, key, "change_kbbl")
+        for year in sorted({r["last_friday"].year for r in sample}):
+            group = [r for r in sample if r["last_friday"].year == year]
+            yield summary(year, "between_passes", key, group, key, "change_kbbl")
+    for target in TARGETS:
+        yield summary("2022-24", target, "offset", primary, "signal", target)
+
+
 def main():
     weeks = records(ROOT.parent / "forecasts.csv")
     adjusted = national(records(ROOT.parent / "weekly.csv"), weeks)
@@ -200,15 +218,15 @@ def main():
                           ("wti", "us")]:
         results.append(paired(common, target, "s1_"+field, "s2_"+field))
     diag = list(diagnostics(pairs, stocks))
-    for name in ("offset", "contrast"):
-        a = [(float(r[name]), r["change_kbbl"]) for r in diag
-             if r["last_friday"] >= TEST and r["platform"] == "SENTINEL-1A"]
-        print(name, len(a), "pairs, Pearson r", np.corrcoef(np.array(a).T)[0, 1])
+    summary = list(correlations(diag, primary))
+    print(len(primary), "primary weeks,", len(common), "matched optical weeks")
+    print(summary[0])
     # Shorter training histories can leave some output columns blank.
     rows.sort(key=lambda r: (list(SCENARIOS).index(r["scenario"]), r["origin"]))
     fields = dict.fromkeys(k for r in rows for k in r)
     write_csv(RADAR / "forecasts.csv", [fields | r for r in rows])
     write_csv(RADAR / "inventory_check.csv", diag)
+    write_csv(RADAR / "correlations.csv", summary)
     write_csv(RADAR / "overlap.csv", common)
     write_csv(RADAR / "scores.csv", results)
     write_csv(RADAR / "national.csv", [

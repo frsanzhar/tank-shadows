@@ -91,6 +91,23 @@ class RadarTiming(unittest.TestCase):
 
 
 class RadarArchive(unittest.TestCase):
+    def test_paired_results(self):
+        rows = [r for r in records(RADAR / "forecasts.csv") if r["scenario"] == "primary"]
+        self.assertEqual(len(rows), 81)
+        for target, base, joint in [("current", "current_local", "current_local_radar"),
+                                    ("next", "next_local", "next_local_radar"),
+                                    ("wti", "us_local", "us_local_radar")]:
+            score = next(r for r in records(RADAR / "scores.csv") if r["scenario"] == "primary"
+                         and r["model"] == joint and r["reference"] == base)
+            difference = [abs(float(r[target])-float(r[joint]))
+                          - abs(float(r[target])-float(r[base])) for r in rows]
+            self.assertAlmostEqual(np.mean(difference), float(score["delta_mae"]), places=5)
+            self.assertEqual(sum(d < 0 for d in difference), int(score["wins"]))
+        audit = [r for r in records(RADAR / "forecasts.csv") if r["scenario"] == "archive_check"]
+        checks = {p["later"]: p for p in records(RADAR / "pairs.csv")}
+        for row in audit:
+            self.assertLess(checks[row["later"]]["archive"][:10], row["origin"])
+
     def test_matching_and_maturity(self):
         rows = records(RADAR / "forecasts.csv")
         primary = {r["origin"]: r for r in rows if r["scenario"] == "primary"}

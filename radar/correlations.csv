@@ -1,0 +1,12 @@
+period,target,feature,count,pearson,same_sign
+2022-24,between_passes,offset,84,0.400917,55
+2022,between_passes,offset,28,0.448878,17
+2023,between_passes,offset,28,0.480972,22
+2024,between_passes,offset,28,0.217167,16
+2022-24,between_passes,contrast,84,-0.253104,32
+2022,between_passes,contrast,28,-0.434628,10
+2023,between_passes,contrast,28,-0.286988,9
+2024,between_passes,contrast,28,-0.000467,13
+2022-24,current,offset,81,0.256574,46
+2022-24,next,offset,81,0.01242,40
+2022-24,wti,offset,81,-0.071452,42

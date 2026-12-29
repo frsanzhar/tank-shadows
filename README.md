@@ -10,11 +10,13 @@ A shadow on a floating roof can reveal how far the roof sits below the rim. The 
 
 **Field result.** On 27 new dark views with visually readable edges, the adaptive method came within 10 pixels of the visual reading **20 times**, up from **4** for the original method. These are comparisons with approximate image annotations. We lack the gauge readings needed to validate oil volumes.
 
-**Cushing price test.** In 211 historical Sentinel-2 scenes, the tanks were too small for the native detector. An interpolated version raised weekly WTI forecast error from \$3.945 to \$3.994 per barrel on 64 matched dates. [See the Cushing backtest and its limits](#5-cushing-satellite-backtest).
+**Cushing radar result.** Across 251 historical Sentinel-1 images we measured changes in radar returns around the original 53 tanks. The radar signal tracked some inventory movements between passes ($r=+0.401$ in 2022–24). On 81 forecast Fridays, adding radar raised average WTI error from \$3.502 to \$3.522 per barrel. [See the radar study and timing correction](#7-sentinel-1-radar-over-cushing).
 
-**Higher-resolution follow-up.** One public SpaceEye-T date and four aerial surveys allowed a limited check against actual Cushing stocks. The adjusted index missed both inventory draws. In the separate weekly test, adding Sentinel-2 to national and local inventories raised WTI error from \$3.869 to \$3.914 per barrel. [See the comparison](#6-higher-resolution-and-actual-cushing-stocks).
+**Earlier Cushing price test.** In 211 historical Sentinel-2 scenes, the tanks were too small for the native detector. An interpolated version raised weekly WTI forecast error from \$3.945 to \$3.994 per barrel on 64 matched dates. [See the Cushing backtest and its limits](#5-cushing-satellite-backtest).
 
-[Model comparison](#3-dark-roofs-and-local-contrast) · [Price benchmark](#4-does-inventory-help-forecast-wti) · [WTI backtest](#5-cushing-satellite-backtest) · [Reproduce](#7-reproduce-the-work) · [MIT license](LICENSE)
+**Higher-resolution follow-up.** One public SpaceEye-T date and four aerial surveys allowed a limited check against actual Cushing stocks. The adjusted index missed both inventory draws. [See the comparison](#6-higher-resolution-and-actual-cushing-stocks).
+
+[Model comparison](#3-dark-roofs-and-local-contrast) · [Price benchmark](#4-does-inventory-help-forecast-wti) · [WTI backtest](#5-cushing-satellite-backtest) · [Radar](#7-sentinel-1-radar-over-cushing) · [Reproduce](#8-reproduce-the-work) · [MIT license](LICENSE)
 
 ## 1. From sunlight to barrels
 
@@ -165,6 +167,8 @@ In the [controlled experiment](validation/synthetic.csv), both methods returned 
 
 ## 4. Does inventory help forecast WTI?
 
+> **Timing note.** Sections 4–6 reproduce the original price benchmarks. Their national component can use a price observed later on the forecast Friday. [Section 7](#7-sentinel-1-radar-over-cushing) corrects this issue for the radar and optical comparisons.
+
 A build might reflect weak demand and precede falling prices. Alternatively, firms may store crude because they already expect higher future prices. The same observed build can therefore have different implications. A public statistic may also have been anticipated. We start with a deliberately simple test of incremental predictive information.
 
 [weekly.csv](weekly.csv) combines [EIA weekly US commercial crude stocks excluding the Strategic Petroleum Reserve](https://www.eia.gov/dnav/pet/hist_xls/WCESTUS1w.xls) with [EIA daily Cushing WTI spot prices via FRED, DCOILWTICO](https://fred.stlouisfed.org/series/DCOILWTICO). Stocks are converted from thousands to millions of barrels. Prices are nominal USD per barrel. The sample covers 2000–2024. A week enters only when both Friday prices exactly seven days apart and both required stock readings exist. Holidays thus create gaps.
@@ -280,7 +284,61 @@ We also simulated a forecast of **the current Friday’s change in Cushing inven
 
 [Study design](submetre/design.md) · [Public imagery and data lineage](submetre/README.md) · [Tank measurements](submetre/observations.csv) · [Weekly forecasts](submetre/weekly.csv) · [Paired errors and intervals](submetre/scores.csv)
 
-## 7. Reproduce the work
+## 7. Sentinel-1 radar over Cushing
+
+### What changes when we use radar?
+
+Optical imagery needs sunlight and a clear view of a narrow shadow. [Sentinel-1](https://documentation.dataspace.copernicus.eu/Data/SentinelMissions/Sentinel1.html) supplies its own illumination and can observe through clouds. That addresses missing observations. Whether the radar return contains useful inventory information is a separate empirical question.
+
+We extracted **251 radar scenes from 2019–24** from the [public terrain-corrected collection](https://planetarycomputer.microsoft.com/api/stac/v1/collections/sentinel-1-rtc). All cover the original 53 Cushing tank locations on ascending orbit 34. We used the 170 Sentinel-1A scenes for the main comparison. The other 81 come from Sentinel-1B, which ceased collecting before the test period. We kept its observations for a training sensitivity check.
+
+A radar pulse can reflect from the ground and the near tank wall, or from the floating roof and the inner wall on the far side. In high-resolution radar, [these reflections can move relative to one another](https://elib.dlr.de/142408/) as the roof rises. Our data provide intensity on a 10 m grid with approximately 20 × 22 m resolution. A tank spans only a few resolution elements. We therefore estimated where the power was concentrated on each side, subtracted the near-side position from the far-side position, and tracked the mean change across the same tanks. A positive offset change suggests a shift toward the sensor on the far side. Bright pipework, moisture and speckle can also move that estimate. We cannot convert it into barrels.
+
+![Sentinel-1 radar view of Cushing, comparison with EIA changes and weekly forecast errors](radar/comparison.png)
+
+*Contains modified Copernicus Sentinel data (2022), terrain correction by Catalyst, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Orange circles identify 16 of the 53 candidates. The scatterplot compares changes between passes, while the error estimates use weekly targets. [Data, measurement and timing](radar/README.md).*
+
+### What was knowable on Friday?
+
+We [specified the comparison](radar/protocol.md) before scoring radar, after inspecting sample images and the previous studies. At 00:00 UTC each Friday, take the latest repeat-pass pair that became usable during the preceding seven days. The main replay assumes a 48-hour delay from acquisition. Train from 2019 using completed outcomes and evaluate in 2022–24. Keep the same 14-day publication allowance for Cushing stocks as in section 6.
+
+**Timing correction.** The original national WTI regression could include a price change ending on the forecast Friday itself. This occurred on 459 of 479 archived dates. At our midnight cutoff that Friday's spot price was still unknown. We [refit the national model](radar/national.csv) using only price changes ending strictly earlier, then refit both optical and radar adjustments. On the original 64 optical dates the corrected MAE is 3.8665 with national and local inventories and 3.9118 after adding Sentinel-2. The conclusion in section 6 survives. The earlier tables retain the original numbers for reproducibility. [Corrected optical scores](radar/optical_scores.csv).
+
+### Did the radar readings follow actual inventory changes?
+
+For 84 Sentinel-1A intervals ending in 2022–24, the offset and the [EIA Cushing stock change](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?f=W&n=PET&s=W_EPC0_SAX_YCUOK_MBBL) between the nearest Fridays moved in the same direction **55 times**. Pearson's $r$ was **+0.401** overall, +0.449 in 2022, +0.481 in 2023 and +0.217 in 2024. By comparison the earlier optical proxy gave −0.016 across its own 52 intervals. The dates and lengths differ, so those two correlations cannot identify a sensor effect.
+
+Why might a positive correlation fail to help a weekly forecast? The radar returns often describe a change that has already happened. In 57 of the 84 intervals the EIA observations were two weeks apart. On 70 of the 81 forecast dates, the EIA Friday nearest the later radar pass was **a week before** the forecast origin. The offset's correlation with the change ending on the forecast Friday was +0.257. For the following week's inventory change it was +0.012. These [descriptive checks](radar/correlations.csv) use the realised outcomes solely to assess the signal.
+
+### Did radar improve predictions?
+
+**There was no clear reduction in forecast error.** The main replay had fresh signals for 81 of the 147 eligible test Fridays. The inventory baseline uses lagged Cushing stock changes. The WTI baseline uses the national forecast plus a correction from the same lagged Cushing series. Each comparison holds the training dates and the test dates fixed. Lower mean absolute error (MAE) is better.
+
+| Target | Baseline MAE | MAE with radar | Difference | Paired 95% interval |
+|---|---:|---:|---:|---:|
+| Inventory change ending this Friday, thousand bbl | 943.65 | 946.76 | +3.11 | −45.68 to +52.39 |
+| Inventory change ending next Friday, thousand bbl | 1,026.52 | 1,032.67 | +6.15 | −13.16 to +26.70 |
+| WTI change to next Friday, USD/bbl | 3.5021 | 3.5215 | +0.0194 | −0.0300 to +0.0688 |
+
+Radar reduced absolute WTI error in 37 of 81 weeks. The zero-change and US-only forecasts scored 3.5354 and 3.5274 respectively. A radar-only regression scored 3.5493. The joint model beat the US-only forecast slightly, but the version with local stocks and no radar scored better. For the current inventory week, RMSE fell from 1,180.5 to 1,172.4 thousand barrels even as MAE rose. All three paired MAE intervals include zero. They resample blocks of four scored observations and do not account for every modelling choice.
+
+### How does it compare with Sentinel-2?
+
+On the **36 Fridays shared by both studies**, the following models use the same national price timing correction. Each retains its own historical training dates. This estimates the relative performance of complete forecast systems on their common dates.
+
+| Target and inputs | Sentinel-2 MAE | Sentinel-1 MAE |
+|---|---:|---:|
+| Current inventory change, lagged local stocks + imagery, thousand bbl | 1,006.18 | 1,008.81 |
+| WTI change, US stocks + imagery, USD/bbl | 4.1441 | 4.0885 |
+| WTI change, US and local stocks + imagery, USD/bbl | 3.9806 | 4.0469 |
+
+The price ranking reverses when local inventories are included. For the last row the paired difference was +0.0664 USD/bbl with a 95% interval of −0.0470 to +0.1924. Neither sensor has a convincing forecasting advantage in this small comparison.
+
+**Robustness.** Replacing the relative offset with the far-to-near power ratio lowered current-week inventory MAE by 7.73 thousand barrels, with an interval spanning zero. It raised next-week inventory and price MAE. Adding Sentinel-1B pairs to the training data, assuming a 96-hour delay, or requiring the recorded archive timestamps all left the incremental WTI error positive. The archive check left 57 scored WTI weeks and changed MAE from 3.1876 to 3.2202 USD/bbl. The sample changes across these checks. Compare models within each run.
+
+[Measurement and timing details](radar/README.md) · [251 image sources](radar/scenes.csv) · [EIA comparison](radar/inventory_check.csv) · [Weekly forecasts](radar/forecasts.csv) · [Matched sensors](radar/overlap.csv) · [Scores and uncertainty](radar/scores.csv)
+
+## 8. Reproduce the work
 
 Tested with Python 3.14. From the repository root on macOS or Linux, run
 
@@ -304,9 +362,12 @@ python cushing_figure.py
 python submetre_images.py
 python submetre_eval.py
 python submetre_figure.py
+python radar_images.py
+python radar_backtest.py
+python radar_figure.py
 ```
 
-The committed data support offline analysis after installation. The three `cushing_` scripts reproduce section 5, including both timing scenarios. The three `submetre_` scripts above reproduce section 6 using the archived data. [Sentinel-2 rebuild](cushing/README.md#reproduction) · [NAIP and EIA rebuild](submetre/README.md#reproduction).
+The committed data support offline analysis after installation. The three `cushing_` scripts reproduce section 5, including both timing scenarios. The three `submetre_` scripts above reproduce section 6 using the archived data. The three `radar_` scripts above check the Sentinel-1 windows, rebuild section 7 and regenerate the figure. [Radar rebuild](radar/README.md#reproduction) · [Sentinel-2 rebuild](cushing/README.md#reproduction) · [NAIP and EIA rebuild](submetre/README.md#reproduction).
 
 For the Durban comparison alone run `python compare.py` followed by `python plot_edges.py`. The first script verifies the new RGB samples and regenerates the per-crop, summary and synthetic tables. The second redraws the three examples above. The older `field.py`, `check_shadows.py` and `figure.py` reproduce the fixed-threshold study in section 2. Original GeoTIFF extraction is optional for both [development](durban/README.md#rebuild-crops-optional) and [additional data](validation/README.md#rebuild-from-source-tiles).
 
@@ -316,12 +377,12 @@ Running `python benchmark.py --refresh` downloads both source series and overwri
 
 To analyse a new scene, supply a north-up, near-nadir optical crop with square ground pixels and a copy of [crop.json](crop.json). Set `x,y` to the inner rim centre in pixels from the upper left, `radius` in pixels, `scale` in metres per pixel and `height` in metres. Use acquisition-time sun `azimuth` clockwise from north and `elevation` above the horizon, both in degrees. Only the fixed method uses a grayscale `threshold` between shaded and illuminated roof brightness on the 0–255 scale. Inspect the boundary manually. The program requires a known tank and does not locate tanks automatically.
 
-## 8. The next empirical test
+## 9. The next empirical test
 
-Obtain repeated sub-metre optical observations within 30 days of one another, acquisition and delivery logs, and a fixed panel of confirmed floating-roof crude tanks. Compare roof estimates against independent gauge readings on held-out dates. Report both error and rejection rates by solar angle. For changes, compare the same tanks on consecutive dates so a cloud over one large tank cannot masquerade as a decline.
+For radar, test whether a shorter repeat interval captures information before the next EIA release. Record actual feed delivery times and hold out a new period. For optical imagery, obtain repeated sub-metre observations within 30 days of one another, acquisition and delivery logs, and a fixed panel of confirmed floating-roof crude tanks. Compare roof estimates against independent gauge readings on held-out dates. Report both error and rejection rates by solar angle. For changes, compare the same tanks on consecutive dates so a cloud over one large tank cannot masquerade as a decline.
 
 Then timestamp when each image actually became available. First test whether the aggregate improves a forecast of the next local inventory release over public information alone. Only then add the image signal to a price model, freeze the design before a fresh holdout and use paired block bootstrap intervals for loss differences. This sequence separates measurement failure from a market that already knows the news.
 
 ## License
 
-The original software and accompanying documentation are available under the [MIT License](LICENSE). Third-party data retain their own terms. The Maxar satellite imagery and figures containing it are shared under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). See credits for the [original images](durban/README.md) and [additional images](validation/README.md). The Cushing study contains modified Copernicus Sentinel data (2019–2024). See [Cushing source terms and credits](cushing/README.md#data-lineage). The SpaceEye-T previews and derived comparison are credited under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [higher-resolution imagery credits](submetre/README.md#sources-and-rights).
+The original software and accompanying documentation are available under the [MIT License](LICENSE). Third-party data retain their own terms. The Maxar satellite imagery and figures containing it are shared under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). See credits for the [original images](durban/README.md) and [additional images](validation/README.md). The Cushing study contains modified Copernicus Sentinel data (2019–2024). See [Cushing source terms and credits](cushing/README.md#data-lineage). The SpaceEye-T previews and derived comparison are credited under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [higher-resolution imagery credits](submetre/README.md#sources-and-rights). The radar study contains modified Copernicus Sentinel data (2019–2024). See [radar credits and licence](radar/README.md#sources-and-geometry).
