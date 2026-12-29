@@ -11,12 +11,12 @@ A satellite sees a roof. A trader cares about unexpected changes in available oi
 
 ## 1. From sunlight to barrels
 
-Consider an open cylindrical tank with an external floating roof. Sunlight grazing the upper rim reaches the roof after travelling a horizontal distance $w$. If the solar elevation above the horizon is $\\alpha$, elementary trigonometry gives
+Consider an open cylindrical tank with an external floating roof. Sunlight grazing the upper rim reaches the roof after travelling a horizontal distance $w$. If the solar elevation above the horizon is $\alpha$, elementary trigonometry gives
 
 $$
-g = w \\tan(\\alpha), \\qquad
-f = 1 - g/H, \\qquad
-V = \\pi R^2 (H-g).
+g = w \tan(\alpha), \qquad
+f = 1 - g/H, \qquad
+V = \pi R^2 (H-g).
 $$
 
 Here $g$ is the vertical gap between rim and roof, $H$ the floor-to-rim height and $R$ the inner radius. With dimensions in metres, $V$ is in cubic metres. Multiply by about 6.29 for barrels. This idealised cylinder treats the roof surface as the liquid surface. Roof draft, minimum operating height and tank calibration matter for physical inventory. A fixed roof hides the signal entirely.
@@ -46,7 +46,7 @@ A build might reflect weak demand and precede falling prices. Alternatively, fir
 For Friday $t$, the target is the dollar change to the following Friday. Dollar changes remain defined even at zero or negative prices. We regress
 
 $$
-P_{t+7}-P_t = a + b (S_{t-14}-S_{t-21}) + \\varepsilon_{t+7}
+P_{t+7}-P_t = a + b (S_{t-14}-S_{t-21}) + \varepsilon_{t+7}
 $$
 
 with subscripts in calendar days. The two-week lag allows time for reporting, at the cost of freshness. The downloaded series may contain revisions. This is a retrospective exercise without historical release vintages or a verified execution time.
