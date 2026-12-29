@@ -10,9 +10,9 @@ A shadow on a floating roof can reveal how far the roof sits below the rim. The 
 
 **Field result.** On 27 new dark views with visually readable edges, the adaptive method came within 10 pixels of the visual reading **20 times**, up from **4** for the original method. These are comparisons with approximate image annotations. We lack the gauge readings needed to validate oil volumes.
 
-**The market result.** A separate historical test found almost no improvement over a no-change weekly WTI forecast using lagged US inventory data. The Durban images do not enter the price regression. Testing an informational advantage would require many more dated observations available before each forecast.
+**Cushing price test.** In 211 historical Sentinel-2 scenes, the tanks were too small for the native detector. An interpolated version raised weekly WTI forecast error from \$3.945 to \$3.994 per barrel on 64 matched dates. [See the Cushing backtest and its limits](#5-cushing-satellite-backtest).
 
-[Model comparison](#3-dark-roofs-and-local-contrast) · [Price benchmark](#4-does-inventory-help-forecast-wti) · [Reproduce](#5-reproduce-the-work) · [MIT license](LICENSE)
+[Model comparison](#3-dark-roofs-and-local-contrast) · [Price benchmark](#4-does-inventory-help-forecast-wti) · [WTI backtest](#5-cushing-satellite-backtest) · [Reproduce](#6-reproduce-the-work) · [MIT license](LICENSE)
 
 ## 1. From sunlight to barrels
 
@@ -185,7 +185,56 @@ with subscripts in calendar days. The two-week lag allows time for reporting, at
 
 Adding inventory to the mean worsened both scores. Against no change, the tiny absolute-error improvement reversed when larger misses received more weight. These are descriptive comparisons without a significance test. They offer little reason to prefer this specification. A national series also measures a different population from the visible tanks at one terminal.
 
-## 5. Reproduce the work
+## 5. Cushing satellite backtest
+
+### Can this model improve a weekly oil price forecast?
+
+**We found no improvement.** Across 64 matched weeks in 2022–24, adding the satellite signal increased mean absolute error by **\$0.048 per barrel**. The distinction between observing a tank and measuring its roof matters here. The available historical satellite data resolve the tank layout, but the inner shadow is often smaller than one pixel.
+
+![Three historical red-band images of the same Cushing tanks and the weekly change in absolute forecast error when the image signal is added](cushing/comparison.png)
+
+*Contains modified Copernicus Sentinel data (2019, 2021, 2024). Each image shows the same 720 × 640 m window. The lower panel subtracts the national-inventory model's absolute error from the combined model's error. Bars above zero mean the image signal made the forecast worse. Months with little coverage are visible as gaps.*
+
+### What the satellites could measure
+
+We located 53 candidate tanks using a [May 2017 USDA aerial survey](https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/ok_m_3509603_nw_14_1_20170507_20170725) and kept the coordinates fixed. The time series comes from [Copernicus Sentinel-2](https://registry.opendata.aws/sentinel-2-l2a-cogs/). After availability and regional cloud screening, **211 images from 2019–24** covered the panel. The [scene manifest](cushing/scenes.csv) records all 288 selected dates and identifies the three unavailable and 74 screened-out products.
+
+At [10 m per red-band pixel](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/S2L2A.html), the annotated radii are 3.0–4.2 pixels. The published adaptive detector requires at least 15. **All 11,183 native observations failed that requirement.** For scale, a 5 m vertical gap at 45° solar elevation casts a 5 m shadow. That spans half a Sentinel-2 pixel. A direct historical price test of the high-resolution detector therefore remains open.
+
+We tested two observable substitutes and kept them separate.
+
+1. **Interpolated adaptive signal.** Enlarge each red-band window eightfold by bilinear interpolation and apply the existing detector with the corresponding pixel scale. It returned 4,159 apparent gaps. Interpolation adds no optical detail. These outputs can reflect mixed pixels, roof brightness and registration errors. For consecutive observations up to 30 days apart, require at least five of the same tanks on both dates. Take the negative median gap change, so a rising roof gives a positive signal. Of 205 pairs, 126 qualified.
+2. **Native brightness contrast.** Divide the inner disk of each tank into sunward and opposite halves. Track the change in their normalised brightness difference across the fixed panel. This comparison needs no resolved shadow edge.
+
+A useful intermediate question is whether these proxies follow **local inventory changes**. Matching each acquisition to the nearest [EIA Cushing stock observation](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?f=W&n=PET&s=W_EPC0_SAX_YCUOK_MBBL) gave a Pearson correlation of −0.016 for the adaptive signal (52 comparisons) and −0.028 for brightness contrast (69). The local series covers more tanks than the sample. Some image intervals overlap. These [diagnostics](cushing/inventory_check.csv) are descriptive, and local stocks never enter the price models.
+
+### A comparison on identical Fridays
+
+We [recorded the rules before scoring](https://github.com/frsanzhar/tank-shadows/commit/38af0d5) after inspecting the 2019 images and the previous benchmark. Assume each product becomes usable 48 hours after generation. Each Friday at 00:00 UTC take the newest qualifying signal from the preceding week. Fit on completed outcomes from 2019 onward with at least ten training weeks. The target remains the following Friday's WTI spot price minus the current Friday's price. The standalone model fits an intercept and slope. The combined model adds a slope times the image signal to the **archived** inventory forecast, fitting that slope to earlier forecast errors.
+
+Section 4's \$2.4034 inventory MAE spans 479 weeks starting in 2015. Comparing it directly with an image model scored only on later, more volatile dates would confound date selection with model quality. The following rows use exactly the same **64 Fridays**, with errors in USD per barrel.
+
+| Forecast | MAE | RMSE |
+|---|---:|---:|
+| No price change | 3.9452 | 5.6173 |
+| Historical mean change | 3.9495 | 5.6205 |
+| Original US inventory model | 3.9454 | 5.6155 |
+| Interpolated adaptive signal alone | 4.0350 | 5.6813 |
+| US inventory plus adaptive signal | 3.9935 | 5.6452 |
+
+The combined model reduced absolute error in **22 of 64 weeks**. A four-observation moving-block bootstrap gave a descriptive 95% interval of **+\$0.011 to +\$0.085 per barrel** for the increase in MAE. The interval is conditional on the available observations and modelling choices. It does not establish a general effect of satellite imagery.
+
+### How much did coverage and timing matter?
+
+* **Missing weeks.** The adaptive signal was available for 64 of 147 eligible test weeks, with no matched forecasts in May, June or July. Using the original inventory forecast whenever the image signal was absent raised full-period MAE from 3.3213 to 3.3422.
+* **Archive timing.** For 108 of the 211 retained images the catalogue creation year differed from the acquisition year. Requiring both catalogue records to exist before the Friday cutoff, including in training, left 30 test weeks. MAE rose from 2.6163 to 2.7395. The paired interval included zero. Catalogue backfills make this a sensitivity check. Neither timestamp establishes exactly when a historical user could obtain a scene.
+* **Native contrast.** On its own 83 matched dates, adding brightness contrast changed MAE from 3.5685 to 3.5714. That small difference is consistent with no gain.
+
+For this sample, retaining the original benchmark is the better-supported decision. The failed inventory check leaves a measurement problem unresolved. The evidence cannot distinguish a weak oil-market relationship from the loss of information at 10 m resolution.
+
+[Methods and image credits](cushing/README.md) · [Tank-level observations](cushing/observations.csv) · [Image pairs](cushing/pairs.csv) · [Weekly forecasts](cushing/forecasts.csv) · [All model scores](cushing/scores.csv)
+
+## 6. Reproduce the work
 
 Tested with Python 3.14. From the repository root on macOS or Linux, run
 
@@ -203,9 +252,14 @@ python demo.py
 python tank.py crop.png crop.json --method adaptive
 python tank.py crop.png crop.json --method fixed
 python benchmark.py
+python cushing_images.py
+python cushing_backtest.py
+python cushing_figure.py
 ```
 
-The committed data support offline analysis after installation. For the new comparison alone run `python compare.py` followed by `python plot_edges.py`. The first script verifies the new RGB samples and regenerates the per-crop, summary and synthetic tables. The second redraws the three examples above. The older `field.py`, `check_shadows.py` and `figure.py` reproduce the fixed-threshold study in section 2. Original GeoTIFF extraction is optional for both [development](durban/README.md#rebuild-crops-optional) and [additional data](validation/README.md#rebuild-from-source-tiles).
+The committed data support offline analysis after installation. For Cushing alone run the final three scripts. They verify the committed image windows, generate signals, score both timing scenarios and redraw the weekly results. [Optional source rebuild](cushing/README.md#reproduction).
+
+For the Durban comparison alone run `python compare.py` followed by `python plot_edges.py`. The first script verifies the new RGB samples and regenerates the per-crop, summary and synthetic tables. The second redraws the three examples above. The older `field.py`, `check_shadows.py` and `figure.py` reproduce the fixed-threshold study in section 2. Original GeoTIFF extraction is optional for both [development](durban/README.md#rebuild-crops-optional) and [additional data](validation/README.md#rebuild-from-source-tiles).
 
 The CLI now defaults to adaptive contrast. Use `--method fixed` to reproduce the original estimator. The Python function `measure()` keeps its original default for compatibility. Pass `method="adaptive"` to opt in. When shell height is unknown, use `adaptive_shadow()` for apparent width and gap only.
 
@@ -213,12 +267,12 @@ Running `python benchmark.py --refresh` downloads both source series and overwri
 
 To analyse a new scene, supply a north-up, near-nadir optical crop with square ground pixels and a copy of [crop.json](crop.json). Set `x,y` to the inner rim centre in pixels from the upper left, `radius` in pixels, `scale` in metres per pixel and `height` in metres. Use acquisition-time sun `azimuth` clockwise from north and `elevation` above the horizon, both in degrees. Only the fixed method uses a grayscale `threshold` between shaded and illuminated roof brightness on the 0–255 scale. Inspect the boundary manually. The program requires a known tank and does not locate tanks automatically.
 
-## 6. The next empirical test
+## 7. The next empirical test
 
-Begin with repeated, licensed high-resolution observations of a fixed set of confirmed crude tanks at Cushing. Compare roof estimates against independent gauge readings on held-out dates. Report both error and rejection rates by solar angle. For changes, compare the same tanks on consecutive dates so a cloud over one large tank cannot masquerade as a decline.
+Repeat the Cushing study with sub-metre imagery, acquisition and delivery logs, and a fixed panel of confirmed floating-roof crude tanks. Compare roof estimates against independent gauge readings on held-out dates. Report both error and rejection rates by solar angle. For changes, compare the same tanks on consecutive dates so a cloud over one large tank cannot masquerade as a decline.
 
 Then timestamp when each image actually became available. First test whether the aggregate improves a forecast of the next local inventory release over public information alone. Only then add the image signal to a price model, freeze the design before a fresh holdout and use paired block bootstrap intervals for loss differences. This sequence separates measurement failure from a market that already knows the news.
 
 ## License
 
-The original software and accompanying documentation are available under the [MIT License](LICENSE). Third-party data retain their own terms. The Maxar satellite imagery and figures containing it are shared under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). See credits for the [original images](durban/README.md) and [additional images](validation/README.md).
+The original software and accompanying documentation are available under the [MIT License](LICENSE). Third-party data retain their own terms. The Maxar satellite imagery and figures containing it are shared under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). See credits for the [original images](durban/README.md) and [additional images](validation/README.md). The Cushing study contains modified Copernicus Sentinel data (2019–2024). See [Cushing source terms and credits](cushing/README.md#data-lineage).
