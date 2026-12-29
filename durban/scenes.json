@@ -1,0 +1,30 @@
+{
+  "2022-04-14": {
+    "url": "https://maxar-opendata.s3.amazonaws.com/events/southafrica-flooding22/ard/36/213131031222/2022-04-14/104001007602E200-visual.tif",
+    "stac": "https://maxar-opendata.s3.amazonaws.com/events/southafrica-flooding22/ard/36/213131031222/2022-04-14/104001007602E200.json",
+    "sha256": "d39f66c608b3a85b33105e405593b51a17fa85b7ea380c3b7d07b57aa60b3618",
+    "pixel_m": 0.30517578125,
+    "grid_convergence_deg": 1.0,
+    "platform": "WV03",
+    "datetime": "2022-04-14 08:01:42Z",
+    "gsd": 0.33,
+    "view:sun_azimuth": 39.7,
+    "view:sun_elevation": 42.0,
+    "view:off_nadir": 15.0,
+    "view:azimuth": 103.1
+  },
+  "2022-04-20": {
+    "url": "https://maxar-opendata.s3.amazonaws.com/events/southafrica-flooding22/ard/36/213131031222/2022-04-20/10300100D1983D00-visual.tif",
+    "stac": "https://maxar-opendata.s3.amazonaws.com/events/southafrica-flooding22/ard/36/213131031222/2022-04-20/10300100D1983D00.json",
+    "sha256": "e694be84f888a11d1ba87a0936ce133a20283e23bd5bacb8137f85b0eac32ad2",
+    "pixel_m": 0.30517578125,
+    "grid_convergence_deg": 1.0,
+    "platform": "WV02",
+    "datetime": "2022-04-20 08:11:39Z",
+    "gsd": 0.49,
+    "view:sun_azimuth": 35.0,
+    "view:sun_elevation": 41.7,
+    "view:off_nadir": 11.9,
+    "view:azimuth": 223.5
+  }
+}
