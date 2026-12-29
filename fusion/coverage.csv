@@ -1,0 +1,7 @@
+scenario,period,total,both,radar_only,optical_only,neither
+primary,training,138,20,53,14,51
+primary,2022-24,147,36,45,28,38
+primary,2025,47,9,17,11,10
+archive,training,138,0,0,0,138
+archive,2022-24,147,14,53,26,54
+archive,2025,47,6,11,13,17
